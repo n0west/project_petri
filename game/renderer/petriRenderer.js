@@ -23,8 +23,11 @@ const SWAY_SPEED = 0.0004;
 /** コロニーの揺れ幅（dishRadius比） */
 const SWAY_AMOUNT = 0.06;
 
-/** コア（核）ドットの半径 */
-const CORE_RADIUS = 4;
+/** コア（核）輪郭線の基準半径 */
+const CORE_RADIUS = 3;
+
+/** コア輪郭線の角度分割数 */
+const CORE_ANGLE_STEPS = 60;
 
 /**
  * hex色文字列からRGB配列を抽出する
@@ -78,9 +81,10 @@ function colonyField(px, py, ox, oy, R, ratio) {
   // ローレンツ型: 遠方までゆるやかに広がる
   const lorentz = 1 / (1 + distSq / (R * R * 0.18 * ratio * ratio + 1));
 
-  // ガウス型: 中心付近を密に埋める（sigma = R * 0.15）
-  const sigma = R * 0.15 * Math.max(0.3, ratio);
-  const gauss = Math.exp(-distSq / (2 * sigma * sigma)) * 0.5;
+  // ガウス型: 中心付近を密に埋める
+  // sigmaを広く、強度を高くすることでコアと最内側等高線の間の空洞を防ぐ
+  const sigma = R * 0.22 * Math.max(0.3, ratio);
+  const gauss = Math.exp(-distSq / (2 * sigma * sigma)) * 0.9;
 
   return lorentz + gauss;
 }
@@ -191,7 +195,7 @@ export class PetriRenderer {
     ctx.stroke();
   }
 
-  /** コアドット — ソリッドな円 + グローグラデーション */
+  /** コア — 等高線と同じスタイルの揺らぐ輪郭線 */
   _drawColonyCores(ctx, center, R) {
     const ratio = this._ratio;
     const time = performance.now() * SWAY_SPEED;
@@ -203,22 +207,27 @@ export class PetriRenderer {
       const ox = center.x + col.ox * R + Math.cos(time + ci * 1.3) * R * SWAY_AMOUNT * ratio;
       const oy = center.y + col.oy * R + Math.sin(time * 0.7 + ci) * R * SWAY_AMOUNT * ratio;
 
-      // グロー
-      const glowR = CORE_RADIUS * 3;
-      const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, glowR);
-      grad.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.5)`);
-      grad.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+      // CORE_RADIUSを基準に角度ごとに揺らいだ閉じた輪郭線を描く
       ctx.beginPath();
-      ctx.arc(ox, oy, glowR, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // ソリッドな中心円
-      ctx.beginPath();
-      ctx.arc(ox, oy, CORE_RADIUS, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.9)`;
-      ctx.fill();
+      for (let ai = 0; ai <= CORE_ANGLE_STEPS; ai++) {
+        const angle = (ai / CORE_ANGLE_STEPS) * Math.PI * 2;
+        // 揺らぎ: timeで動き、コロニーごとに異なるパターン
+        const wobble = Math.sin(angle * 3 + time * 2 + ci * 2.0) * 0.3
+                     + Math.cos(angle * 5 - time * 1.5 + ci * 1.3) * 0.2;
+        const r = CORE_RADIUS * (1 + wobble);
+        const px = ox + Math.cos(angle) * r;
+        const py = oy + Math.sin(angle) * r;
+        if (ai === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.9)`;
+      ctx.lineWidth = 1.8;
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.4)`;
+      ctx.stroke();
     }
+    ctx.shadowBlur = 0;
   }
 
   /**
