@@ -16,22 +16,21 @@ const DOT_SIZE = 3;
 /** ドット間隔 */
 const DOT_GAP = 1.5;
 
-/** コロニーの揺れ速度 */
-const SWAY_SPEED = 0.0004;
-
-/** コロニーの揺れ幅（dishRadius比） */
-const SWAY_AMOUNT = 0.04;
-
-/** ちらつき速度 */
-const FLICKER_SPEED = 0.003;
+/** ちらつき速度（控えめ） */
+const FLICKER_SPEED = 0.0008;
 
 /**
  * hex色文字列からRGB配列を抽出する
  */
 function hexToRgb(hex) {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return [126, 200, 160];
-  return [parseInt(result[1], 16), parseInt(result[2], 16), parseInt(result[3], 16)];
+  if (!result) return [140, 220, 175];
+  // 各チャンネルを少し明るく寄せて高コントラスト化
+  return [
+    Math.min(255, Math.round(parseInt(result[1], 16) * 1.1 + 15)),
+    Math.min(255, Math.round(parseInt(result[2], 16) * 1.1 + 15)),
+    Math.min(255, Math.round(parseInt(result[3], 16) * 1.1 + 15)),
+  ];
 }
 
 /**
@@ -251,35 +250,28 @@ export class PetriRenderer {
     const rgb = hexToRgb(color);
     const size = this._getBacteriaSize(this._bacteriaData);
 
-    // コロニー位置のゆらぎ（ドット全体には適用せず、描画オフセットとして使う）
-    const swayTime = time * SWAY_SPEED;
-    const colOffsets = this._colonies.map((_col, ci) => ({
-      x: Math.cos(swayTime + ci * 1.3) * R * SWAY_AMOUNT * ratio,
-      y: Math.sin(swayTime * 0.7 + ci) * R * SWAY_AMOUNT * ratio,
-    }));
-
     // 埋めるスロット数
     const filled = Math.min(this._slots.length, Math.round(this._slots.length * ratio));
 
     const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
     const halfDot = dotSize / 2;
 
-    // 活性ドット描画
+    // グリッドは固定。ドットの点滅で「生きてる感」を表現する
     for (let k = 0; k < filled; k++) {
       const slot = this._slots[k];
-      const offset = colOffsets[slot.colony];
 
-      // ちらつき: パルスで明滅
+      // 穏やかな明滅（振幅を控えめに）
       const flicker = Math.sin(time * FLICKER_SPEED + slot.phase);
-      const alpha = 0.55 + 0.4 * flicker;
+      const alpha = 0.75 + 0.2 * flicker;
 
-      // 外縁のドットほど透明度を下げる（グラデーション感）
-      const edgeFade = k < filled * 0.7 ? 1.0 : 1.0 - ((k - filled * 0.7) / (filled * 0.3)) * 0.5;
+      // 外縁のドットほど少し透明にする
+      const edgeFade = k < filled * 0.7 ? 1.0 : 1.0 - ((k - filled * 0.7) / (filled * 0.3)) * 0.35;
 
-      const finalAlpha = Math.max(0.1, alpha * edgeFade);
+      const finalAlpha = Math.max(0.2, alpha * edgeFade);
 
-      const drawX = center.x + slot.x + offset.x;
-      const drawY = center.y + slot.y + offset.y;
+      // グリッド固定: オフセットなし
+      const drawX = center.x + slot.x;
+      const drawY = center.y + slot.y;
 
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${finalAlpha})`;
 
