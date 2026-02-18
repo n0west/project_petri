@@ -1,0 +1,76 @@
+---
+title: 菌培養放置ゲーム - ゲームフロー
+---
+graph TD
+    subgraph ONBOARD["🔬 オンボーディング"]
+        START([ゲーム開始]) --> TUT[チュートリアル]
+        TUT --> FIRST_KIN[初期菌を支給]
+        FIRST_KIN --> FIRST_PETRI[最初のシャーレに配置]
+    end
+
+    subgraph CORE["🔄 コアループ"]
+        FIRST_PETRI --> CULTIVATE
+
+        CULTIVATE[/"🧫 培養（放置で増殖）"/]
+        CULTIVATE -->|時間経過| GROW[菌が増殖]
+        GROW -->|低確率| NAT_MUT[⚡ 自然変異発生]
+        NAT_MUT --> NEW_VARIANT[亜種を獲得]
+        NEW_VARIANT --> CATALOG
+
+        GROW --> HARVEST[📦 採取]
+        HARVEST --> DECIDE{使い道を選択}
+
+        DECIDE -->|納品| DELIVER[💰 製薬会社に納品]
+        DECIDE -->|合成に使う| SYNTH_PETRI
+        DECIDE -->|ストック| STOCK[菌ストックに保管]
+
+        DELIVER --> EARN[ゲーム内通貨を獲得]
+    end
+
+    subgraph SYNTHESIS["🧪 合成フロー"]
+        SYNTH_PETRI[/"合成シャーレに投入"/]
+        STOCK -->|素材として| SYNTH_PETRI
+        SYNTH_PETRI --> SET_ENV[環境設定\n温度・pH]
+        SET_ENV --> WAIT[/"合成待ち（放置）"/]
+        WAIT -->|成功| NEW_SPECIES[🌟 新種誕生！]
+        WAIT -->|失敗| LOST[素材消滅]
+        NEW_SPECIES --> CATALOG[📖 図鑑に登録]
+        CATALOG --> CULTIVATE
+    end
+
+    subgraph INVEST["📈 再投資"]
+        EARN --> SHOP{投資先}
+        SHOP -->|シャーレ追加| MORE_PETRI[培養枠拡張]
+        SHOP -->|設備強化| UPGRADE[環境制御UP\n顕微鏡UP]
+        SHOP -->|菌を購入| BUY_KIN[新しい菌を入手]
+        SHOP -->|研究レベル| RESEARCH[新機能解放]
+
+        MORE_PETRI --> CULTIVATE
+        UPGRADE --> CULTIVATE
+        BUY_KIN --> CULTIVATE
+        RESEARCH -->|新しい合成レシピ| SYNTH_PETRI
+        RESEARCH -->|新エリア開放| NEW_AREA[新しい菌が購入可能に]
+        NEW_AREA --> BUY_KIN
+    end
+
+    subgraph MONETIZE["💎 課金要素"]
+        REAL_MONEY([リアルマネー]) -->|広告除去| AD_REMOVE[広告非表示]
+        REAL_MONEY -->|限定菌| PREMIUM_KIN[レア菌購入]
+        REAL_MONEY -->|時短| BOOST[培養ブースト]
+        PREMIUM_KIN --> CULTIVATE
+        BOOST --> CULTIVATE
+    end
+
+    subgraph FUTURE["🔮 将来拡張"]
+        CATALOG -.->|将来実装| BATTLE[菌バトル]
+        BATTLE -.-> TOURNAMENT[トーナメント報酬]
+        TOURNAMENT -.-> EARN
+        RESEARCH -.->|将来実装| PRESTIGE[プレステージ\n新しい星で再スタート]
+    end
+
+    style ONBOARD fill:#1a1a2e,stroke:#e94560,color:#eee
+    style CORE fill:#16213e,stroke:#0f3460,color:#eee
+    style SYNTHESIS fill:#1a1a2e,stroke:#e94560,color:#eee
+    style INVEST fill:#0f3460,stroke:#533483,color:#eee
+    style MONETIZE fill:#2d132c,stroke:#ee4540,color:#eee
+    style FUTURE fill:#1b1b2f,stroke:#555,color:#999,stroke-dasharray: 5 5

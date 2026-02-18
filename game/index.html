@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>培養ラボ</title>
+  <link rel="stylesheet" href="ui/styles.css">
+</head>
+<body>
+
+  <!-- ヘッダー（透明オーバーレイ） -->
+  <header class="header">
+    <div class="header-left">
+      <img class="header-icon" src="assets/Icons/researchpoint.svg" alt="" width="16" height="16">
+      <span class="header-cp" id="contributionPoints">0 P</span>
+    </div>
+    <div class="header-right">
+      <img class="header-icon" src="assets/Icons/money.svg" alt="" width="16" height="16">
+      <span class="header-money" id="money">0 G</span>
+      <button class="theme-toggle-btn" id="themeToggle" title="テーマ切り替え">
+        <span class="theme-toggle-icon"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- メイン -->
+  <main class="main">
+
+    <!-- シャーレスワイパー -->
+    <div class="dish-swiper" id="dishSwiper">
+      <div class="dish-swiper-track" id="dishSwiperTrack"></div>
+    </div>
+    <div class="dish-indicator" id="dishIndicator"></div>
+
+    <!-- ストックパネル -->
+    <div class="panel" id="stockPanel">
+      <div class="panel-title">ストック</div>
+      <ul class="stock-list" id="stockList"></ul>
+    </div>
+
+    <!-- 依頼パネル -->
+    <div class="panel" id="questPanel">
+      <div class="panel-title">依頼</div>
+      <div id="questContent"></div>
+    </div>
+
+    <!-- ショップパネル -->
+    <div class="panel" id="shopPanel">
+      <div class="panel-title">ショップ</div>
+      <div id="shopContent"></div>
+    </div>
+
+  </main>
+
+  <!-- 下部ナビ -->
+  <nav class="bottom-nav">
+    <button class="bottom-nav-btn active" data-panel="dish">
+      <img class="nav-icon" src="assets/Icons/lab.svg" alt="" width="20" height="20">
+      <span class="nav-label">ラボ</span>
+    </button>
+    <button class="bottom-nav-btn" data-panel="stock">
+      <img class="nav-icon" src="assets/Icons/storage.svg" alt="" width="20" height="20">
+      <span class="nav-label">保管庫</span>
+    </button>
+    <button class="bottom-nav-btn" data-panel="quest">
+      <img class="nav-icon" src="assets/Icons/quest.svg" alt="" width="20" height="20">
+      <span class="nav-label">依頼</span>
+    </button>
+    <button class="bottom-nav-btn" data-panel="shop">
+      <img class="nav-icon" src="assets/Icons/shop.svg" alt="" width="20" height="20">
+      <span class="nav-label">ショップ</span>
+    </button>
+  </nav>
+
+  <!-- モーダル: 菌を選択 -->
+  <div class="modal-overlay" id="bacteriaModal">
+    <div class="modal">
+      <div class="modal-title">菌を選択</div>
+      <div class="modal-options" id="bacteriaModalList"></div>
+      <div class="modal-actions">
+        <button class="btn" id="bacteriaModalClose" style="flex:1">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="ui/ui.js"></script>
+</body>
+</html>

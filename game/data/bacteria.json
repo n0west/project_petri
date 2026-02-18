@@ -1,0 +1,107 @@
+[
+  {
+    "id": "kin_001",
+    "name": "コロニン",
+    "description": "最も基本的な菌。丸くて小さく、どんな環境でもそこそこ育つ。研究者の最初の友。",
+    "size": "S",
+    "stats": {
+      "growth": 50,
+      "adaptability": 50,
+      "productivity": 20,
+      "mutationRate": 60,
+      "aggression": 10
+    },
+    "environment": {
+      "temperature": "medium",
+      "ph": "neutral"
+    },
+    "rarity": "common",
+    "color": "#7EC8A0",
+    "price": 0,
+    "unlockCondition": "initial"
+  },
+  {
+    "id": "kin_002",
+    "name": "ネバネバス",
+    "description": "粘り気のある分泌物を出す中型菌。酸性環境を好み、安定した生産性を持つ。",
+    "size": "M",
+    "stats": {
+      "growth": 30,
+      "adaptability": 70,
+      "productivity": 50,
+      "mutationRate": 40,
+      "aggression": 30
+    },
+    "environment": {
+      "temperature": "medium",
+      "ph": "acidic"
+    },
+    "rarity": "common",
+    "color": "#C4A6E8",
+    "price": 0,
+    "unlockCondition": "initial"
+  },
+  {
+    "id": "kin_003",
+    "name": "カビールス",
+    "description": "低温の酸性環境で活発に増殖する小型菌。変異率が高く、思わぬ発見をもたらすことも。",
+    "size": "S",
+    "stats": {
+      "growth": 45,
+      "adaptability": 30,
+      "productivity": 30,
+      "mutationRate": 80,
+      "aggression": 15
+    },
+    "environment": {
+      "temperature": "low",
+      "ph": "acidic"
+    },
+    "rarity": "common",
+    "color": "#A8D8EA",
+    "price": 1000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_004",
+    "name": "ゴールデロック",
+    "description": "高温アルカリ性という過酷な環境で育つ大型菌。増殖は遅いが、1個体あたりの価値が非常に高い。",
+    "size": "L",
+    "stats": {
+      "growth": 12,
+      "adaptability": 20,
+      "productivity": 90,
+      "mutationRate": 10,
+      "aggression": 60
+    },
+    "environment": {
+      "temperature": "high",
+      "ph": "alkaline"
+    },
+    "rarity": "uncommon",
+    "color": "#F4D03F",
+    "price": 2000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_005",
+    "name": "プラズミン",
+    "description": "低温中性環境を好む中型菌。バランスの取れたステータスを持つオールラウンダー。",
+    "size": "M",
+    "stats": {
+      "growth": 38,
+      "adaptability": 60,
+      "productivity": 40,
+      "mutationRate": 50,
+      "aggression": 40
+    },
+    "environment": {
+      "temperature": "low",
+      "ph": "neutral"
+    },
+    "rarity": "uncommon",
+    "color": "#F1948A",
+    "price": 1000,
+    "unlockCondition": "shop"
+  }
+]

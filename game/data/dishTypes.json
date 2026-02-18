@@ -1,0 +1,82 @@
+[
+  {
+    "id": "dish_normal",
+    "name": "ノーマルシャーレ",
+    "description": "中温・中性の標準環境",
+    "environment": { "temperature": "medium", "ph": "neutral" },
+    "contributionCost": 0,
+    "isFixed": true
+  },
+  {
+    "id": "dish_acid",
+    "name": "酸性シャーレ",
+    "description": "中温・酸性環境",
+    "environment": { "temperature": "medium", "ph": "acidic" },
+    "contributionCost": 50,
+    "isFixed": true
+  },
+  {
+    "id": "dish_alkaline",
+    "name": "アルカリ性シャーレ",
+    "description": "中温・アルカリ性環境",
+    "environment": { "temperature": "medium", "ph": "alkaline" },
+    "contributionCost": 50,
+    "isFixed": true
+  },
+  {
+    "id": "dish_cold",
+    "name": "低温シャーレ",
+    "description": "低温・中性環境",
+    "environment": { "temperature": "low", "ph": "neutral" },
+    "contributionCost": 100,
+    "isFixed": true
+  },
+  {
+    "id": "dish_hot",
+    "name": "高温シャーレ",
+    "description": "高温・中性環境",
+    "environment": { "temperature": "high", "ph": "neutral" },
+    "contributionCost": 100,
+    "isFixed": true
+  },
+  {
+    "id": "dish_cold_acid",
+    "name": "低温酸性シャーレ",
+    "description": "低温・酸性環境",
+    "environment": { "temperature": "low", "ph": "acidic" },
+    "contributionCost": 200,
+    "isFixed": true
+  },
+  {
+    "id": "dish_cold_alkaline",
+    "name": "低温アルカリ性シャーレ",
+    "description": "低温・アルカリ性環境",
+    "environment": { "temperature": "low", "ph": "alkaline" },
+    "contributionCost": 200,
+    "isFixed": true
+  },
+  {
+    "id": "dish_hot_acid",
+    "name": "高温酸性シャーレ",
+    "description": "高温・酸性環境",
+    "environment": { "temperature": "high", "ph": "acidic" },
+    "contributionCost": 200,
+    "isFixed": true
+  },
+  {
+    "id": "dish_hot_alkaline",
+    "name": "高温アルカリ性シャーレ",
+    "description": "高温・アルカリ性環境",
+    "environment": { "temperature": "high", "ph": "alkaline" },
+    "contributionCost": 200,
+    "isFixed": true
+  },
+  {
+    "id": "dish_free",
+    "name": "フリーシャーレ",
+    "description": "環境を自由に設定できる最上位シャーレ",
+    "environment": { "temperature": "medium", "ph": "neutral" },
+    "contributionCost": 500,
+    "isFixed": false
+  }
+]

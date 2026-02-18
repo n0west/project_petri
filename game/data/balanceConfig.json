@@ -1,0 +1,67 @@
+{
+  "_doc": "ゲームバランスに影響する主要定数。個別の菌statsを変えずにゲーム全体のテンポを調整できる",
+
+  "growth": {
+    "_doc": "増殖計算の中心。divisorを上げると全菌の増殖が一律に遅くなる",
+    "divisor": 5000,
+    "maxOfflineSeconds": 86400
+  },
+
+  "capacity": {
+    "_doc": "シャーレ容量。baseを変えると序盤のテンポが変わる",
+    "base": 1000
+  },
+
+  "environment": {
+    "_doc": "環境適性の倍率設計",
+    "matchBonus": 1.2,
+    "bonusPerLevel": 0.05,
+    "mismatchBase": 0.8,
+    "adaptabilityScale": 500
+  },
+
+  "economy": {
+    "_doc": "収入の基盤。basePricesとproductivityDivisorで1個体あたりの価値が決まる",
+    "basePrices": {
+      "common": 1,
+      "uncommon": 3,
+      "rare": 10,
+      "legendary": 50
+    },
+    "productivityDivisor": 50,
+    "minStockReserve": 10
+  },
+
+  "harvest": {
+    "_doc": "採取量のインフレ曲線。レベルに応じてこの配列のN番目を使う",
+    "amounts": [5, 10, 30, 120, 600, 3600],
+    "autoIntervalTicks": 60
+  },
+
+  "upgrades": {
+    "_doc": "各アップグレードの価格設計",
+    "petriDishSlots":    { "basePrice": 200,  "priceMultiplier": 2.5,  "maxLevel": 5 },
+    "petriDishCapacity": { "basePrice": 100,  "priceMultiplier": 2,    "maxLevel": 10 },
+    "microscope":        { "basePrice": 200,  "priceMultiplier": 2.5,  "maxLevel": 5 },
+    "environmentControl":{ "basePrice": 150,  "priceMultiplier": 2.5,  "maxLevel": 5 },
+    "harvestAmount":     { "basePrice": 80,   "priceMultiplier": 2.5,  "maxLevel": 6 },
+    "mediumQuality":     { "basePrice": 50,   "priceMultiplier": 1.03, "maxLevel": 9999 },
+    "autoHarvest":       { "basePrice": 500,  "priceMultiplier": 1,    "maxLevel": 1 }
+  },
+
+  "quest": {
+    "_doc": "依頼システム。maxActiveは同時最大件数",
+    "maxActive": 2,
+    "durationMs": 1800000,
+    "requiredAmounts": {
+      "common":   { "min": 50,  "max": 200 },
+      "uncommon": { "min": 30,  "max": 100 },
+      "rare":     { "min": 10,  "max": 50 }
+    },
+    "rewardPerUnit": {
+      "common": 0.1,
+      "uncommon": 0.3,
+      "rare": 1.0
+    }
+  }
+}
