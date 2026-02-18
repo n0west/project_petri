@@ -1,33 +1,29 @@
 /**
- * petriRenderer.js — シャーレ内の菌コロニーを等高線で描画する
+ * petriRenderer.js — シャーレ内の菌コロニーをピクセルドットで描画する
  * engine/ には依存しない。描画に必要なデータはすべて引数で受け取る。
  *
- * 複数コロニーがシャーレ中心から放射状に等高線を広げる。
- * コロニーのフィールドが合算されることで自然に合流する表現。
- *
- * test0.0.9反映時点の状態を再構築。
+ * 方式: グリッド状に配置したドットで菌の増減を表現。
+ * コロニー中心から近い順にドットが埋まり、ちらつきアニメで「生きてる感」を出す。
+ * 菌のサイズ(S/M/L)で形・大きさが変わる。
  */
 
 /** コロニー数 */
 const COLONY_COUNT = 4;
 
-/** 等高線の本数 */
-const CONTOUR_LINES = 20;
+/** ドットサイズ（px） */
+const DOT_SIZE = 3;
 
-/** 等高線の角度分割数 */
-const ANGLE_STEPS = 180;
+/** ドット間隔 */
+const DOT_GAP = 1.5;
 
 /** コロニーの揺れ速度 */
 const SWAY_SPEED = 0.0004;
 
 /** コロニーの揺れ幅（dishRadius比） */
-const SWAY_AMOUNT = 0.06;
+const SWAY_AMOUNT = 0.04;
 
-/** コア（核）輪郭線の基準半径 */
-const CORE_RADIUS = 3;
-
-/** コア輪郭線の角度分割数 */
-const CORE_ANGLE_STEPS = 60;
+/** ちらつき速度 */
+const FLICKER_SPEED = 0.003;
 
 /**
  * hex色文字列からRGB配列を抽出する
@@ -60,7 +56,7 @@ function generateColonies(bacteriaId, count) {
   const colonies = [];
   for (let i = 0; i < count; i++) {
     const angle = rng() * Math.PI * 2;
-    const dist = 0.15 + rng() * 0.3;
+    const dist = 0.1 + rng() * 0.45;
     colonies.push({
       ox: Math.cos(angle) * dist,
       oy: Math.sin(angle) * dist,
@@ -70,23 +66,43 @@ function generateColonies(bacteriaId, count) {
 }
 
 /**
- * コロニーのフィールド値
- * ローレンツ型 + ガウス型の合成で中心部もしっかり値が出る
+ * グリッドスロットを生成し、各コロニー中心からの距離でソートする
+ * 菌が増えるとき近いスロットから順に埋まる
  */
-function colonyField(px, py, ox, oy, R, ratio) {
-  const dx = px - ox;
-  const dy = py - oy;
-  const distSq = dx * dx + dy * dy;
+function generateSlots(R, dotSize, gap, colonies, rng) {
+  const step = dotSize + gap;
+  const slots = [];
+  const innerR = R - dotSize - 2;
 
-  // ローレンツ型: 遠方までゆるやかに広がる
-  const lorentz = 1 / (1 + distSq / (R * R * 0.18 * ratio * ratio + 1));
+  for (let y = -R + dotSize * 2; y < R - dotSize * 2; y += step) {
+    for (let x = -R + dotSize * 2; x < R - dotSize * 2; x += step) {
+      if (x * x + y * y < innerR * innerR) {
+        // 最も近いコロニーとの距離を計算
+        let minDist = Infinity;
+        let closestCol = 0;
+        for (let ci = 0; ci < colonies.length; ci++) {
+          const cx = colonies[ci].ox * R;
+          const cy = colonies[ci].oy * R;
+          const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+          if (d < minDist) {
+            minDist = d;
+            closestCol = ci;
+          }
+        }
+        // 各スロットにランダム位相を付与（ちらつき用）
+        slots.push({
+          x, y,
+          dist: Math.sqrt(minDist),
+          colony: closestCol,
+          phase: rng() * Math.PI * 2,
+        });
+      }
+    }
+  }
 
-  // ガウス型: 中心付近を密に埋める
-  // sigmaを広く、強度を高くすることでコアと最内側等高線の間の空洞を防ぐ
-  const sigma = R * 0.22 * Math.max(0.3, ratio);
-  const gauss = Math.exp(-distSq / (2 * sigma * sigma)) * 0.9;
-
-  return lorentz + gauss;
+  // コロニー中心から近い順にソート
+  slots.sort((a, b) => a.dist - b.dist);
+  return slots;
 }
 
 /**
@@ -99,6 +115,7 @@ export class PetriRenderer {
     this._animationId = null;
     this._currentBacteriaId = null;
     this._colonies = [];
+    this._slots = [];
     this._ratio = 0;
   }
 
@@ -110,13 +127,25 @@ export class PetriRenderer {
       this._currentBacteriaId = dishData.bacteriaId;
       if (dishData.bacteriaId) {
         this._colonies = generateColonies(dishData.bacteriaId, COLONY_COUNT);
+        // スロット生成（コロニー配置が変わったとき）
+        const R = this._getDishRadius();
+        const rng = seededRandom(dishData.bacteriaId + "_slots");
+        const size = this._getBacteriaSize(bacteriaData);
+        const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
+        const gap = size === "L" ? DOT_GAP * 1.5 : DOT_GAP;
+        this._slots = generateSlots(R, dotSize, gap, this._colonies, rng);
       } else {
         this._colonies = [];
+        this._slots = [];
       }
     }
 
     const cap = capacity || 1;
     this._ratio = bacteriaData ? Math.min(1, dishData.count / cap) : 0;
+  }
+
+  _getBacteriaSize(bacteriaData) {
+    return bacteriaData?.size || "S";
   }
 
   start() {
@@ -137,6 +166,15 @@ export class PetriRenderer {
   resize(width, height) {
     this.canvas.width = width;
     this.canvas.height = height;
+    // リサイズ時にスロット再生成
+    if (this._currentBacteriaId && this._colonies.length > 0) {
+      const R = this._getDishRadius();
+      const rng = seededRandom(this._currentBacteriaId + "_slots");
+      const size = this._getBacteriaSize(this._bacteriaData);
+      const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
+      const gap = size === "L" ? DOT_GAP * 1.5 : DOT_GAP;
+      this._slots = generateSlots(R, dotSize, gap, this._colonies, rng);
+    }
   }
 
   _getCenter() {
@@ -155,14 +193,13 @@ export class PetriRenderer {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     this._drawBackground(ctx, center, R);
 
-    if (this._ratio > 0 && this._colonies.length > 0) {
+    if (this._ratio > 0 && this._slots.length > 0) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(center.x, center.y, R - 1, 0, Math.PI * 2);
       ctx.clip();
 
-      this._drawContours(ctx, center, R);
-      this._drawColonyCores(ctx, center, R);
+      this._drawDots(ctx, center, R);
 
       ctx.restore();
     }
@@ -175,133 +212,107 @@ export class PetriRenderer {
     ctx.save();
     ctx.beginPath();
     ctx.arc(center.x, center.y, R, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(10, 10, 20, 0.45)";
+    const theme = document.documentElement.dataset.theme;
+    if (theme === "white") {
+      ctx.fillStyle = "rgba(230, 235, 240, 0.5)";
+    } else {
+      ctx.fillStyle = "rgba(10, 10, 20, 0.45)";
+    }
     ctx.fill();
     ctx.restore();
   }
 
   /** シャーレの枠線 */
   _drawBorder(ctx, center, R) {
+    const theme = document.documentElement.dataset.theme;
+    const isLight = theme === "white";
+
     ctx.beginPath();
     ctx.arc(center.x, center.y, R, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.strokeStyle = isLight ? "rgba(0, 0, 0, 0.15)" : "rgba(255, 255, 255, 0.25)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(center.x, center.y, R - 3, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+    ctx.strokeStyle = isLight ? "rgba(0, 0, 0, 0.05)" : "rgba(255, 255, 255, 0.05)";
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 
-  /** コア — 等高線と同じスタイルの揺らぐ輪郭線 */
-  _drawColonyCores(ctx, center, R) {
-    const ratio = this._ratio;
-    const time = performance.now() * SWAY_SPEED;
-    const color = this._bacteriaData?.color || "#7EC8A0";
-    const rgb = hexToRgb(color);
-
-    for (let ci = 0; ci < this._colonies.length; ci++) {
-      const col = this._colonies[ci];
-      const ox = center.x + col.ox * R + Math.cos(time + ci * 1.3) * R * SWAY_AMOUNT * ratio;
-      const oy = center.y + col.oy * R + Math.sin(time * 0.7 + ci) * R * SWAY_AMOUNT * ratio;
-
-      // CORE_RADIUSを基準に角度ごとに揺らいだ閉じた輪郭線を描く
-      ctx.beginPath();
-      for (let ai = 0; ai <= CORE_ANGLE_STEPS; ai++) {
-        const angle = (ai / CORE_ANGLE_STEPS) * Math.PI * 2;
-        // 揺らぎ: timeで動き、コロニーごとに異なるパターン
-        const wobble = Math.sin(angle * 3 + time * 2 + ci * 2.0) * 0.3
-                     + Math.cos(angle * 5 - time * 1.5 + ci * 1.3) * 0.2;
-        const r = CORE_RADIUS * (1 + wobble);
-        const px = ox + Math.cos(angle) * r;
-        const py = oy + Math.sin(angle) * r;
-        if (ai === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.9)`;
-      ctx.lineWidth = 1.8;
-      ctx.shadowBlur = 6;
-      ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.4)`;
-      ctx.stroke();
-    }
-    ctx.shadowBlur = 0;
-  }
-
   /**
-   * 等高線描画 — シャーレ中心から放射状にスキャン
-   *
-   * 全角度について、シャーレ中心から外向きに進みながら
-   * 全コロニーの合算フィールドがthresholdを超える最遠点を見つけ、
-   * その軌跡を線として描画する。
+   * ピクセルドット描画
+   * ratioに応じてスロットを埋め、ちらつきアニメーションで「生きてる感」を表現
    */
-  _drawContours(ctx, center, R) {
+  _drawDots(ctx, center, R) {
     const ratio = this._ratio;
-    const time = performance.now() * SWAY_SPEED;
+    const time = performance.now();
     const color = this._bacteriaData?.color || "#7EC8A0";
     const rgb = hexToRgb(color);
+    const size = this._getBacteriaSize(this._bacteriaData);
 
-    for (let li = 0; li < CONTOUR_LINES; li++) {
-      const threshold = (li + 1) / (CONTOUR_LINES + 1);
-      if (threshold > ratio + 0.05) continue;
+    // コロニー位置のゆらぎ（ドット全体には適用せず、描画オフセットとして使う）
+    const swayTime = time * SWAY_SPEED;
+    const colOffsets = this._colonies.map((_col, ci) => ({
+      x: Math.cos(swayTime + ci * 1.3) * R * SWAY_AMOUNT * ratio,
+      y: Math.sin(swayTime * 0.7 + ci) * R * SWAY_AMOUNT * ratio,
+    }));
 
-      const alpha = Math.max(0, Math.min(1, (ratio - threshold + 0.05) / 0.15));
+    // 埋めるスロット数
+    const filled = Math.min(this._slots.length, Math.round(this._slots.length * ratio));
 
-      ctx.beginPath();
-      let first = true;
+    const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
+    const halfDot = dotSize / 2;
 
-      for (let i = 0; i <= ANGLE_STEPS; i++) {
-        const angle = (i / ANGLE_STEPS) * Math.PI * 2;
-        let maxField = 0;
+    // 活性ドット描画
+    for (let k = 0; k < filled; k++) {
+      const slot = this._slots[k];
+      const offset = colOffsets[slot.colony];
 
-        for (let ci = 0; ci < this._colonies.length; ci++) {
-          const col = this._colonies[ci];
-          const ox = col.ox * R + Math.cos(time + ci * 1.3) * R * SWAY_AMOUNT * ratio;
-          const oy = col.oy * R + Math.sin(time * 0.7 + ci) * R * SWAY_AMOUNT * ratio;
+      // ちらつき: パルスで明滅
+      const flicker = Math.sin(time * FLICKER_SPEED + slot.phase);
+      const alpha = 0.55 + 0.4 * flicker;
 
-          for (let rr = 5; rr < R - 5; rr += 2) {
-            const px = Math.cos(angle) * rr;
-            const py = Math.sin(angle) * rr;
-            const field = colonyField(px, py, ox, oy, R, ratio);
-            if (field > threshold) maxField = Math.max(maxField, rr);
-          }
-        }
+      // 外縁のドットほど透明度を下げる（グラデーション感）
+      const edgeFade = k < filled * 0.7 ? 1.0 : 1.0 - ((k - filled * 0.7) / (filled * 0.3)) * 0.5;
 
-        if (maxField < 5) continue;
+      const finalAlpha = Math.max(0.1, alpha * edgeFade);
 
-        const px = center.x + Math.cos(angle) * maxField;
-        const py = center.y + Math.sin(angle) * maxField;
-        if (first) {
-          ctx.moveTo(px, py);
-          first = false;
-        } else {
-          ctx.lineTo(px, py);
-        }
+      const drawX = center.x + slot.x + offset.x;
+      const drawY = center.y + slot.y + offset.y;
+
+      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${finalAlpha})`;
+
+      if (size === "S") {
+        // 小型: 円ドット
+        ctx.beginPath();
+        ctx.arc(drawX, drawY, halfDot, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (size === "M") {
+        // 中型: ダイヤ型
+        ctx.save();
+        ctx.translate(drawX, drawY);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-halfDot, -halfDot, dotSize, dotSize);
+        ctx.restore();
+      } else {
+        // 大型(L): 2x2の四角ドット
+        ctx.fillRect(drawX - halfDot, drawY - halfDot, dotSize, dotSize);
       }
-
-      const col = rgb;
-      ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${alpha * 0.8})`;
-      ctx.lineWidth = 1.8;
-      ctx.shadowBlur = 6;
-      ctx.shadowColor = `rgba(${col[0]},${col[1]},${col[2]},0.4)`;
-      ctx.stroke();
     }
 
-    // 薄い塗り（全体のグロー）
-    const maxR = R * Math.sqrt(ratio) * 0.92;
-    if (maxR > 5) {
-      const grad = ctx.createRadialGradient(center.x, center.y, 0, center.x, center.y, maxR);
-      grad.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.10)`);
-      grad.addColorStop(0.5, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.06)`);
-      grad.addColorStop(1, `rgba(0,0,0,0)`);
-      ctx.beginPath();
-      ctx.arc(center.x, center.y, maxR, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
-    }
+    // 空きスロット（非常に薄く表示 — 寒天感）
+    const theme = document.documentElement.dataset.theme;
+    const emptyAlpha = theme === "white" ? 0.04 : 0.03;
+    ctx.fillStyle = theme === "white"
+      ? `rgba(0,0,0,${emptyAlpha})`
+      : `rgba(255,255,255,${emptyAlpha})`;
 
-    ctx.shadowBlur = 0;
+    for (let k = filled; k < this._slots.length; k++) {
+      const slot = this._slots[k];
+      const drawX = center.x + slot.x;
+      const drawY = center.y + slot.y;
+      ctx.fillRect(drawX - 1, drawY - 1, 2, 2);
+    }
   }
 }
