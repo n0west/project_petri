@@ -4,12 +4,12 @@
  *
  * 方式: グリッド状に配置した固定ドットで菌の増減を表現。
  * コロニー中心から近い順にドットが埋まる。
- * ゆったりしたウェーブ明滅 + グロー + 新陳代謝で「生きてる感」を出す。
+ * ウェーブ明滅(3パターン) + 蛍光グロー + 集中穴あき新陳代謝 + 輪郭蠢き。
  * 菌のサイズ(S/M/L)で形・大きさが変わる。
  */
 
 /** コロニー数 */
-const COLONY_COUNT = 1;
+const COLONY_COUNT = 4;
 
 /** ドットサイズ（px） */
 const DOT_SIZE = 3;
@@ -17,36 +17,46 @@ const DOT_SIZE = 3;
 /** ドット間隔 */
 const DOT_GAP = 1.5;
 
-/**
- * ウェーブ明滅の周期（ms）
- * 引きで見たときにウェーブが流れるように見せる
- */
+/** ウェーブ明滅の周期（ms） */
 const WAVE_PERIOD = 4000;
 
+/** ウェーブの空間周波数 */
+const WAVE_SPATIAL_FREQ = 0.01;
+
+/** 新陳代謝: 穴の発生間隔(ms) */
+const HOLE_INTERVAL = 10000;
+
+/** 新陳代謝: 穴の拡大にかかる時間(ms) */
+const HOLE_EXPAND_MS = 4000;
+
+/** 新陳代謝: 穴の修復にかかる時間(ms) */
+const HOLE_RECOVER_MS = 4000;
+
+/** 新陳代謝: 穴の最大半径(グリッドステップ数) */
+const HOLE_MAX_RADIUS = 5;
+
+/** 輪郭の蠢き速度 */
+const EDGE_WOBBLE_SPEED = 0.0006;
+
 /**
- * ウェーブの空間周波数（px単位の波長の逆数）
- * 値が小さいほどウェーブが広く、大きいほど細かい波
+ * hex→蛍光RGB変換
+ * ヴェイパーウェイブ調: 彩度・明度を大幅ブースト
  */
-const WAVE_SPATIAL_FREQ = 0.03;
-
-/** 新陳代謝: ドットが消灯する確率（毎フレーム、1ドットあたり） */
-const METABOLISM_OFF_CHANCE = 0.0003;
-
-/** 新陳代謝: 消灯したドットが再点灯するまでの時間(ms) */
-const METABOLISM_RECOVERY_MS = 2000;
-
-/**
- * hex色文字列からRGB配列を抽出する
- * ドット描画で映えるよう明度を少し引き上げる
- */
-function hexToRgb(hex) {
+function hexToNeonRgb(hex) {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return [140, 220, 175];
-  return [
-    Math.min(255, Math.round(parseInt(result[1], 16) * 1.1 + 15)),
-    Math.min(255, Math.round(parseInt(result[2], 16) * 1.1 + 15)),
-    Math.min(255, Math.round(parseInt(result[3], 16) * 1.1 + 15)),
-  ];
+  if (!result) return [140, 255, 200];
+  let r = parseInt(result[1], 16);
+  let g = parseInt(result[2], 16);
+  let b = parseInt(result[3], 16);
+
+  // 最大チャンネルを255に近づけ、差を強調→蛍光感
+  const maxC = Math.max(r, g, b, 1);
+  const boost = 255 / maxC;
+  r = Math.min(255, Math.round(r * boost * 0.9 + 30));
+  g = Math.min(255, Math.round(g * boost * 0.9 + 30));
+  b = Math.min(255, Math.round(b * boost * 0.9 + 30));
+
+  return [r, g, b];
 }
 
 /**
@@ -107,7 +117,6 @@ function generateSlots(R, dotSize, gap, colonies, rng) {
           dist: Math.sqrt(minDist),
           colony: closestCol,
           phase: rng() * Math.PI * 2,
-          offUntil: 0,   // 新陳代謝で消灯中の復帰時刻（0=点灯中）
         });
       }
     }
@@ -116,6 +125,14 @@ function generateSlots(R, dotSize, gap, colonies, rng) {
   slots.sort((a, b) => a.dist - b.dist);
   return slots;
 }
+
+/**
+ * ウェーブパターン種別
+ * 0: 直線波（方向ベクトル沿い）
+ * 1: 放射状（シャーレ中心からの距離）
+ * 2: 円状（シャーレ中心からの角度）
+ */
+const WAVE_PATTERNS = 3;
 
 /**
  * PetriRenderer — 1つのシャーレのCanvas描画を管理する
@@ -129,7 +146,11 @@ export class PetriRenderer {
     this._colonies = [];
     this._slots = [];
     this._ratio = 0;
-    this._waveAngle = 0;  // 菌ごとのウェーブ方向
+    this._waveAngle = 0;
+    this._wavePattern = 0;
+    // 新陳代謝: 穴のリスト [{x, y, startTime}]
+    this._holes = [];
+    this._lastHoleTime = 0;
   }
 
   update(dishData, bacteriaData, capacity) {
@@ -146,12 +167,15 @@ export class PetriRenderer {
         const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
         const gap = size === "L" ? DOT_GAP * 1.5 : DOT_GAP;
         this._slots = generateSlots(R, dotSize, gap, this._colonies, rng);
-        // 菌IDからウェーブの流れる方向を決定的に生成
         const waveRng = seededRandom(dishData.bacteriaId + "_wave");
         this._waveAngle = waveRng() * Math.PI * 2;
+        this._wavePattern = Math.floor(waveRng() * WAVE_PATTERNS);
+        this._holes = [];
+        this._lastHoleTime = 0;
       } else {
         this._colonies = [];
         this._slots = [];
+        this._holes = [];
       }
     }
 
@@ -221,7 +245,6 @@ export class PetriRenderer {
     this._drawBorder(ctx, center, R);
   }
 
-  /** シャーレ背景（半透明） */
   _drawBackground(ctx, center, R) {
     ctx.save();
     ctx.beginPath();
@@ -236,7 +259,6 @@ export class PetriRenderer {
     ctx.restore();
   }
 
-  /** シャーレの枠線 */
   _drawBorder(ctx, center, R) {
     const theme = document.documentElement.dataset.theme;
     const isLight = theme === "white";
@@ -255,16 +277,103 @@ export class PetriRenderer {
   }
 
   /**
+   * 新陳代謝の穴を更新する
+   * 約10秒おきにランダムな位置に穴を生成
+   */
+  _updateHoles(time, filled) {
+    // 新しい穴の生成
+    if (filled > 20 && time - this._lastHoleTime > HOLE_INTERVAL) {
+      // 穴の中心はfilled範囲内のランダムなスロット
+      const holeIndex = Math.floor(Math.random() * filled * 0.8);
+      const slot = this._slots[holeIndex];
+      if (slot) {
+        this._holes.push({ x: slot.x, y: slot.y, startTime: time });
+        this._lastHoleTime = time;
+      }
+    }
+
+    // 寿命切れの穴を除去（拡大+修復の合計時間を超えたもの）
+    const totalLife = HOLE_EXPAND_MS + HOLE_RECOVER_MS;
+    this._holes = this._holes.filter(h => time - h.startTime < totalLife);
+  }
+
+  /**
+   * あるスロットが穴の影響を受けているか判定する
+   * 返り値: 0.0(完全消灯) 〜 1.0(影響なし)
+   */
+  _getHoleEffect(slotX, slotY, time) {
+    const step = DOT_SIZE + DOT_GAP;
+    const maxPixelR = HOLE_MAX_RADIUS * step;
+    let effect = 1.0;
+
+    for (let i = 0; i < this._holes.length; i++) {
+      const hole = this._holes[i];
+      const elapsed = time - hole.startTime;
+
+      const dx = slotX - hole.x;
+      const dy = slotY - hole.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      let holeRadius;
+
+      if (elapsed < HOLE_EXPAND_MS) {
+        // 拡大フェーズ: 中心から外側へジリジリ広がる
+        const expandProgress = elapsed / HOLE_EXPAND_MS;
+        holeRadius = maxPixelR * expandProgress;
+      } else {
+        // 修復フェーズ: 外側から中心へ埋まっていく
+        const recoverProgress = (elapsed - HOLE_EXPAND_MS) / HOLE_RECOVER_MS;
+        holeRadius = maxPixelR;
+        // 修復は外縁から始まる
+        const recoverRadius = maxPixelR * (1.0 - recoverProgress);
+        if (dist > recoverRadius) {
+          // このドットは既に修復済み
+          continue;
+        }
+      }
+
+      if (dist < holeRadius) {
+        effect = Math.min(effect, 0.0);
+      }
+    }
+
+    return effect;
+  }
+
+  /**
+   * ウェーブの位相をスロット位置から計算する
+   * 菌ごとに異なるパターン(直線波/放射状/円状)
+   */
+  _calcWavePhase(slotX, slotY) {
+    switch (this._wavePattern) {
+      case 0: {
+        // 直線波
+        const waveDirX = Math.cos(this._waveAngle);
+        const waveDirY = Math.sin(this._waveAngle);
+        return (slotX * waveDirX + slotY * waveDirY) * WAVE_SPATIAL_FREQ;
+      }
+      case 1: {
+        // 放射状: 中心からの距離
+        const dist = Math.sqrt(slotX * slotX + slotY * slotY);
+        return dist * WAVE_SPATIAL_FREQ;
+      }
+      case 2: {
+        // 円状: 中心からの角度
+        return Math.atan2(slotY, slotX) * 2;
+      }
+      default:
+        return 0;
+    }
+  }
+
+  /**
    * ピクセルドット描画
-   * - ウェーブ明滅: 位置ベースの波が3〜4秒かけてゆっくり流れる
-   * - グロー: ドットにshadowBlurで発光感
-   * - 新陳代謝: ランダムでドットが消灯→しばらく後に再点灯
    */
   _drawDots(ctx, center, R) {
     const ratio = this._ratio;
     const time = performance.now();
     const color = this._bacteriaData?.color || "#7EC8A0";
-    const rgb = hexToRgb(color);
+    const rgb = hexToNeonRgb(color);
     const size = this._getBacteriaSize(this._bacteriaData);
 
     const filled = Math.min(this._slots.length, Math.round(this._slots.length * ratio));
@@ -272,48 +381,52 @@ export class PetriRenderer {
     const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
     const halfDot = dotSize / 2;
 
-    // ウェーブの方向ベクトル（菌ごとに異なる）
-    const waveDirX = Math.cos(this._waveAngle);
-    const waveDirY = Math.sin(this._waveAngle);
-
     // 時間に基づくウェーブ位相
     const timePhase = (time / WAVE_PERIOD) * Math.PI * 2;
 
-    // グロー設定
-    ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.6)`;
+    // 輪郭蠢き用の時間
+    const wobbleTime = time * EDGE_WOBBLE_SPEED;
+
+    // 新陳代謝の穴を更新
+    this._updateHoles(time, filled);
+
+    // グロー設定（蛍光色を強めに）
+    ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.8)`;
 
     for (let k = 0; k < filled; k++) {
       const slot = this._slots[k];
 
-      // 新陳代謝: 消灯中はスキップ
-      if (slot.offUntil > time) continue;
+      // 新陳代謝: 穴の影響チェック
+      const holeEffect = this._getHoleEffect(slot.x, slot.y, time);
+      if (holeEffect <= 0) continue;
 
-      // 新陳代謝: ランダムで消灯させる（増殖より遥かに遅い頻度）
-      if (slot.offUntil === 0 && Math.random() < METABOLISM_OFF_CHANCE) {
-        slot.offUntil = time + METABOLISM_RECOVERY_MS * (0.5 + Math.random());
-        continue;
-      }
-      // 消灯からの復帰
-      if (slot.offUntil > 0 && slot.offUntil <= time) {
-        slot.offUntil = 0;
-      }
-
-      // ウェーブ明滅: スロット位置をウェーブ方向に射影して位相を計算
-      const spatialPhase = (slot.x * waveDirX + slot.y * waveDirY) * WAVE_SPATIAL_FREQ;
+      // ウェーブ明滅
+      const spatialPhase = this._calcWavePhase(slot.x, slot.y);
       const wave = Math.sin(timePhase + spatialPhase + slot.phase * 0.3);
-      // 明滅は穏やか (0.65 〜 0.95)
-      const alpha = 0.80 + 0.15 * wave;
 
-      // 外縁フェード
-      const edgeFade = k < filled * 0.75 ? 1.0 : 1.0 - ((k - filled * 0.75) / (filled * 0.25)) * 0.3;
-      const finalAlpha = Math.max(0.25, alpha * edgeFade);
+      // コア↔外縁の濃淡差を強調
+      const depthRatio = k / filled;
+      const coreBoost = depthRatio < 0.3 ? 1.0 : (depthRatio < 0.6 ? 0.85 : 0.65);
+
+      // 明滅の振幅
+      const alpha = (0.75 + 0.2 * wave) * coreBoost;
+
+      // 輪郭の蠢き: 外縁のドット（80%〜100%）をノイズで点滅
+      if (depthRatio > 0.80) {
+        const wobble = Math.sin(wobbleTime + slot.phase * 5 + slot.x * 0.1) *
+                       Math.cos(wobbleTime * 0.7 + slot.y * 0.08);
+        // wobble が負のとき一定確率で非表示（輪郭がうねる効果）
+        if (wobble < -0.2) continue;
+      }
+
+      const finalAlpha = Math.max(0.15, alpha);
 
       const drawX = center.x + slot.x;
       const drawY = center.y + slot.y;
 
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${finalAlpha})`;
-      // グロー: コア付近のドットはより強く光る
-      ctx.shadowBlur = k < filled * 0.3 ? 4 : 2;
+      // グロー: コア付近はより強く光る
+      ctx.shadowBlur = depthRatio < 0.3 ? 6 : (depthRatio < 0.6 ? 3 : 1);
 
       if (size === "S") {
         ctx.beginPath();
@@ -330,10 +443,10 @@ export class PetriRenderer {
       }
     }
 
-    // グローをリセット
+    // グローリセット
     ctx.shadowBlur = 0;
 
-    // 空きスロット（非常に薄く表示 — 寒天感）
+    // 空きスロット
     const theme = document.documentElement.dataset.theme;
     const emptyAlpha = theme === "white" ? 0.04 : 0.03;
     ctx.fillStyle = theme === "white"
