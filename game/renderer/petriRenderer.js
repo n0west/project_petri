@@ -2,13 +2,14 @@
  * petriRenderer.js — シャーレ内の菌コロニーをピクセルドットで描画する
  * engine/ には依存しない。描画に必要なデータはすべて引数で受け取る。
  *
- * 方式: グリッド状に配置したドットで菌の増減を表現。
- * コロニー中心から近い順にドットが埋まり、ちらつきアニメで「生きてる感」を出す。
+ * 方式: グリッド状に配置した固定ドットで菌の増減を表現。
+ * コロニー中心から近い順にドットが埋まる。
+ * ゆったりしたウェーブ明滅 + グロー + 新陳代謝で「生きてる感」を出す。
  * 菌のサイズ(S/M/L)で形・大きさが変わる。
  */
 
 /** コロニー数 */
-const COLONY_COUNT = 4;
+const COLONY_COUNT = 1;
 
 /** ドットサイズ（px） */
 const DOT_SIZE = 3;
@@ -16,16 +17,31 @@ const DOT_SIZE = 3;
 /** ドット間隔 */
 const DOT_GAP = 1.5;
 
-/** ちらつき速度（控えめ） */
-const FLICKER_SPEED = 0.0008;
+/**
+ * ウェーブ明滅の周期（ms）
+ * 引きで見たときにウェーブが流れるように見せる
+ */
+const WAVE_PERIOD = 4000;
+
+/**
+ * ウェーブの空間周波数（px単位の波長の逆数）
+ * 値が小さいほどウェーブが広く、大きいほど細かい波
+ */
+const WAVE_SPATIAL_FREQ = 0.03;
+
+/** 新陳代謝: ドットが消灯する確率（毎フレーム、1ドットあたり） */
+const METABOLISM_OFF_CHANCE = 0.0003;
+
+/** 新陳代謝: 消灯したドットが再点灯するまでの時間(ms) */
+const METABOLISM_RECOVERY_MS = 2000;
 
 /**
  * hex色文字列からRGB配列を抽出する
+ * ドット描画で映えるよう明度を少し引き上げる
  */
 function hexToRgb(hex) {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) return [140, 220, 175];
-  // 各チャンネルを少し明るく寄せて高コントラスト化
   return [
     Math.min(255, Math.round(parseInt(result[1], 16) * 1.1 + 15)),
     Math.min(255, Math.round(parseInt(result[2], 16) * 1.1 + 15)),
@@ -66,7 +82,6 @@ function generateColonies(bacteriaId, count) {
 
 /**
  * グリッドスロットを生成し、各コロニー中心からの距離でソートする
- * 菌が増えるとき近いスロットから順に埋まる
  */
 function generateSlots(R, dotSize, gap, colonies, rng) {
   const step = dotSize + gap;
@@ -76,7 +91,6 @@ function generateSlots(R, dotSize, gap, colonies, rng) {
   for (let y = -R + dotSize * 2; y < R - dotSize * 2; y += step) {
     for (let x = -R + dotSize * 2; x < R - dotSize * 2; x += step) {
       if (x * x + y * y < innerR * innerR) {
-        // 最も近いコロニーとの距離を計算
         let minDist = Infinity;
         let closestCol = 0;
         for (let ci = 0; ci < colonies.length; ci++) {
@@ -88,18 +102,17 @@ function generateSlots(R, dotSize, gap, colonies, rng) {
             closestCol = ci;
           }
         }
-        // 各スロットにランダム位相を付与（ちらつき用）
         slots.push({
           x, y,
           dist: Math.sqrt(minDist),
           colony: closestCol,
           phase: rng() * Math.PI * 2,
+          offUntil: 0,   // 新陳代謝で消灯中の復帰時刻（0=点灯中）
         });
       }
     }
   }
 
-  // コロニー中心から近い順にソート
   slots.sort((a, b) => a.dist - b.dist);
   return slots;
 }
@@ -116,6 +129,7 @@ export class PetriRenderer {
     this._colonies = [];
     this._slots = [];
     this._ratio = 0;
+    this._waveAngle = 0;  // 菌ごとのウェーブ方向
   }
 
   update(dishData, bacteriaData, capacity) {
@@ -126,13 +140,15 @@ export class PetriRenderer {
       this._currentBacteriaId = dishData.bacteriaId;
       if (dishData.bacteriaId) {
         this._colonies = generateColonies(dishData.bacteriaId, COLONY_COUNT);
-        // スロット生成（コロニー配置が変わったとき）
         const R = this._getDishRadius();
         const rng = seededRandom(dishData.bacteriaId + "_slots");
         const size = this._getBacteriaSize(bacteriaData);
         const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
         const gap = size === "L" ? DOT_GAP * 1.5 : DOT_GAP;
         this._slots = generateSlots(R, dotSize, gap, this._colonies, rng);
+        // 菌IDからウェーブの流れる方向を決定的に生成
+        const waveRng = seededRandom(dishData.bacteriaId + "_wave");
+        this._waveAngle = waveRng() * Math.PI * 2;
       } else {
         this._colonies = [];
         this._slots = [];
@@ -165,7 +181,6 @@ export class PetriRenderer {
   resize(width, height) {
     this.canvas.width = width;
     this.canvas.height = height;
-    // リサイズ時にスロット再生成
     if (this._currentBacteriaId && this._colonies.length > 0) {
       const R = this._getDishRadius();
       const rng = seededRandom(this._currentBacteriaId + "_slots");
@@ -241,7 +256,9 @@ export class PetriRenderer {
 
   /**
    * ピクセルドット描画
-   * ratioに応じてスロットを埋め、ちらつきアニメーションで「生きてる感」を表現
+   * - ウェーブ明滅: 位置ベースの波が3〜4秒かけてゆっくり流れる
+   * - グロー: ドットにshadowBlurで発光感
+   * - 新陳代謝: ランダムでドットが消灯→しばらく後に再点灯
    */
   _drawDots(ctx, center, R) {
     const ratio = this._ratio;
@@ -250,48 +267,71 @@ export class PetriRenderer {
     const rgb = hexToRgb(color);
     const size = this._getBacteriaSize(this._bacteriaData);
 
-    // 埋めるスロット数
     const filled = Math.min(this._slots.length, Math.round(this._slots.length * ratio));
 
     const dotSize = size === "L" ? DOT_SIZE * 2 : DOT_SIZE;
     const halfDot = dotSize / 2;
 
-    // グリッドは固定。ドットの点滅で「生きてる感」を表現する
+    // ウェーブの方向ベクトル（菌ごとに異なる）
+    const waveDirX = Math.cos(this._waveAngle);
+    const waveDirY = Math.sin(this._waveAngle);
+
+    // 時間に基づくウェーブ位相
+    const timePhase = (time / WAVE_PERIOD) * Math.PI * 2;
+
+    // グロー設定
+    ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.6)`;
+
     for (let k = 0; k < filled; k++) {
       const slot = this._slots[k];
 
-      // 穏やかな明滅（振幅を控えめに）
-      const flicker = Math.sin(time * FLICKER_SPEED + slot.phase);
-      const alpha = 0.75 + 0.2 * flicker;
+      // 新陳代謝: 消灯中はスキップ
+      if (slot.offUntil > time) continue;
 
-      // 外縁のドットほど少し透明にする
-      const edgeFade = k < filled * 0.7 ? 1.0 : 1.0 - ((k - filled * 0.7) / (filled * 0.3)) * 0.35;
+      // 新陳代謝: ランダムで消灯させる（増殖より遥かに遅い頻度）
+      if (slot.offUntil === 0 && Math.random() < METABOLISM_OFF_CHANCE) {
+        slot.offUntil = time + METABOLISM_RECOVERY_MS * (0.5 + Math.random());
+        continue;
+      }
+      // 消灯からの復帰
+      if (slot.offUntil > 0 && slot.offUntil <= time) {
+        slot.offUntil = 0;
+      }
 
-      const finalAlpha = Math.max(0.2, alpha * edgeFade);
+      // ウェーブ明滅: スロット位置をウェーブ方向に射影して位相を計算
+      const spatialPhase = (slot.x * waveDirX + slot.y * waveDirY) * WAVE_SPATIAL_FREQ;
+      const wave = Math.sin(timePhase + spatialPhase + slot.phase * 0.3);
+      // 明滅は穏やか (0.65 〜 0.95)
+      const alpha = 0.80 + 0.15 * wave;
 
-      // グリッド固定: オフセットなし
+      // 外縁フェード
+      const edgeFade = k < filled * 0.75 ? 1.0 : 1.0 - ((k - filled * 0.75) / (filled * 0.25)) * 0.3;
+      const finalAlpha = Math.max(0.25, alpha * edgeFade);
+
       const drawX = center.x + slot.x;
       const drawY = center.y + slot.y;
 
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${finalAlpha})`;
+      // グロー: コア付近のドットはより強く光る
+      ctx.shadowBlur = k < filled * 0.3 ? 4 : 2;
 
       if (size === "S") {
-        // 小型: 円ドット
         ctx.beginPath();
         ctx.arc(drawX, drawY, halfDot, 0, Math.PI * 2);
         ctx.fill();
       } else if (size === "M") {
-        // 中型: ダイヤ型
         ctx.save();
         ctx.translate(drawX, drawY);
         ctx.rotate(Math.PI / 4);
         ctx.fillRect(-halfDot, -halfDot, dotSize, dotSize);
         ctx.restore();
       } else {
-        // 大型(L): 2x2の四角ドット
         ctx.fillRect(drawX - halfDot, drawY - halfDot, dotSize, dotSize);
       }
     }
+
+    // グローをリセット
+    ctx.shadowBlur = 0;
 
     // 空きスロット（非常に薄く表示 — 寒天感）
     const theme = document.documentElement.dataset.theme;

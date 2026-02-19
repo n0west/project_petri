@@ -619,6 +619,9 @@ function onSwipeEnd(e) {
   if (prevIndex !== selectedDishIndex) {
     setupRendererForSlide(selectedDishIndex);
   }
+
+  // スワイプ完了後にフラグをリセット（次の採取ボタン操作を阻害しないため）
+  hasMoved = false;
 }
 
 // === タップ・長押し採取 ===
