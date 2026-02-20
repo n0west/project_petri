@@ -425,9 +425,9 @@ export class PetriRenderer {
       const wave = Math.sin(timePhase + spatialPhase + slot.phase * 0.3);
 
       const depthRatio = k / filled;
-      const coreBoost = depthRatio < 0.3 ? 1.0 : (depthRatio < 0.6 ? 0.85 : 0.65);
+      const coreBoost = depthRatio < 0.3 ? 1.0 : (depthRatio < 0.6 ? 0.70 : 0.40);
 
-      const alpha = (0.75 + 0.2 * wave) * coreBoost;
+      const alpha = (0.90 + 0.10 * wave) * coreBoost;
 
       // 輪郭の蠢き
       if (depthRatio > 0.80) {
@@ -442,7 +442,7 @@ export class PetriRenderer {
       const drawY = center.y + slot.y;
 
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${finalAlpha})`;
-      ctx.shadowBlur = depthRatio < 0.3 ? 6 : (depthRatio < 0.6 ? 3 : 1);
+      ctx.shadowBlur = depthRatio < 0.3 ? 10 : (depthRatio < 0.6 ? 5 : 2);
 
       if (size === "S") {
         ctx.beginPath();
