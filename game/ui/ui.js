@@ -645,6 +645,11 @@ function handleTapHarvest(index, event) {
     saveGame(state);
     updateSlideInfo(index);
     showHarvestPopup(event, harvested);
+    // 採取量に応じた穴あきアニメーションを発動
+    if (renderer) {
+      const cap = getPetriDishCapacity(state);
+      renderer.triggerHarvestHole(harvested / cap);
+    }
   }
 }
 
@@ -689,6 +694,10 @@ function doLongPressHarvest(index, event) {
   if (harvested > 0) {
     updateSlideInfo(index);
     showHarvestPopup(event, harvested);
+    if (renderer) {
+      const cap = getPetriDishCapacity(state);
+      renderer.triggerHarvestHole(harvested / cap);
+    }
   }
 }
 

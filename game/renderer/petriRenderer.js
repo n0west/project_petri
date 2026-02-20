@@ -4,7 +4,8 @@
  *
  * 方式: グリッド状に配置した固定ドットで菌の増減を表現。
  * コロニー中心から近い順にドットが埋まる。
- * ウェーブ明滅(3パターン) + 蛍光グロー + 集中穴あき新陳代謝 + 輪郭蠢き。
+ * ウェーブ明滅(3パターン) + 蛍光グロー + 輪郭蠢き。
+ * 採取時に穴あきアニメーションで採取を視覚的に表現。
  * 菌のサイズ(S/M/L)で形・大きさが変わる。
  */
 
@@ -23,22 +24,19 @@ const WAVE_PERIOD = 4000;
 /** ウェーブの空間周波数 */
 const WAVE_SPATIAL_FREQ = 0.01;
 
-/** 新陳代謝: 穴の発生間隔(ms) */
-const HOLE_INTERVAL = 10000;
+/** 採取穴: 拡大にかかる時間(ms) */
+const HOLE_EXPAND_MS = 800;
 
-/** 新陳代謝: 穴の拡大にかかる時間(ms) */
-const HOLE_EXPAND_MS = 4000;
+/** 採取穴: 修復にかかる時間(ms) */
+const HOLE_RECOVER_MS = 2000;
 
-/** 新陳代謝: 穴の修復にかかる時間(ms) */
-const HOLE_RECOVER_MS = 4000;
+/** 採取穴: 基本の最大半径(グリッドステップ数) — harvestRatioで拡縮 */
+const HOLE_BASE_RADIUS = 8;
 
-/** 新陳代謝: 穴の最大半径(グリッドステップ数) */
-const HOLE_MAX_RADIUS = 5;
+/** 採取穴: 消灯上限（filled比率） */
+const HOLE_MAX_OFF_RATIO = 0.40;
 
-/** 新陳代謝: 穴で消灯するドットの上限（filled比率） */
-const HOLE_MAX_OFF_RATIO = 0.30;
-
-/** 穴の歪み: 角度分割数（形状のランダム化用） */
+/** 穴の歪み: 角度分割数 */
 const HOLE_SHAPE_SEGMENTS = 8;
 
 /** 輪郭の蠢き速度 */
@@ -133,7 +131,6 @@ function generateSlots(R, dotSize, gap, colonies, rng) {
 
 /**
  * 穴の歪んだ形状を生成する
- * 角度ごとにランダムな半径倍率(0.4〜1.0)を持つ不規則な形
  */
 function generateHoleShape() {
   const shape = [];
@@ -147,7 +144,6 @@ function generateHoleShape() {
  * 歪んだ穴の半径を角度から取得する（線形補間）
  */
 function getHoleRadiusAtAngle(shape, angle, baseRadius) {
-  // 角度を0〜1に正規化
   let norm = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
   const segF = norm * HOLE_SHAPE_SEGMENTS;
   const seg0 = Math.floor(segF) % HOLE_SHAPE_SEGMENTS;
@@ -157,9 +153,7 @@ function getHoleRadiusAtAngle(shape, angle, baseRadius) {
   return baseRadius * multiplier;
 }
 
-/**
- * ウェーブパターン種別
- */
+/** ウェーブパターン種別 */
 const WAVE_PATTERNS = 3;
 
 /**
@@ -176,9 +170,8 @@ export class PetriRenderer {
     this._ratio = 0;
     this._waveAngle = 0;
     this._wavePattern = 0;
-    // 新陳代謝: 穴のリスト [{x, y, startTime, shape}]
+    // 採取穴: [{x, y, startTime, shape, maxRadius}]
     this._holes = [];
-    this._lastHoleTime = 0;
   }
 
   update(dishData, bacteriaData, capacity) {
@@ -199,7 +192,6 @@ export class PetriRenderer {
         this._waveAngle = waveRng() * Math.PI * 2;
         this._wavePattern = Math.floor(waveRng() * WAVE_PATTERNS);
         this._holes = [];
-        this._lastHoleTime = 0;
       } else {
         this._colonies = [];
         this._slots = [];
@@ -213,6 +205,33 @@ export class PetriRenderer {
 
   _getBacteriaSize(bacteriaData) {
     return bacteriaData?.size || "S";
+  }
+
+  /**
+   * 採取時に呼ばれる — 穴あきアニメーションを発生させる
+   * @param {number} harvestRatio 採取量 / 全体量 (0〜1)
+   */
+  triggerHarvestHole(harvestRatio) {
+    if (this._slots.length === 0) return;
+    const filled = Math.min(this._slots.length, Math.round(this._slots.length * this._ratio));
+    if (filled < 5) return;
+
+    // 穴の中心: filled範囲内のランダムなスロット
+    const holeIndex = Math.floor(Math.random() * filled * 0.8);
+    const slot = this._slots[holeIndex];
+    if (!slot) return;
+
+    // 採取量に応じて穴の大きさを変える
+    const step = DOT_SIZE + DOT_GAP;
+    const scaledRadius = HOLE_BASE_RADIUS * step * Math.max(0.3, Math.min(1.0, harvestRatio * 5));
+
+    this._holes.push({
+      x: slot.x,
+      y: slot.y,
+      startTime: performance.now(),
+      shape: generateHoleShape(),
+      maxRadius: scaledRadius,
+    });
   }
 
   start() {
@@ -305,35 +324,17 @@ export class PetriRenderer {
   }
 
   /**
-   * 新陳代謝の穴を更新する
+   * 採取穴の寿命管理
    */
-  _updateHoles(time, filled) {
-    if (filled > 20 && time - this._lastHoleTime > HOLE_INTERVAL) {
-      const holeIndex = Math.floor(Math.random() * filled * 0.8);
-      const slot = this._slots[holeIndex];
-      if (slot) {
-        this._holes.push({
-          x: slot.x,
-          y: slot.y,
-          startTime: time,
-          shape: generateHoleShape(),
-        });
-        this._lastHoleTime = time;
-      }
-    }
-
+  _updateHoles(time) {
     const totalLife = HOLE_EXPAND_MS + HOLE_RECOVER_MS;
     this._holes = this._holes.filter(h => time - h.startTime < totalLife);
   }
 
   /**
-   * あるスロットが穴の影響を受けているか判定する
-   * 穴ごとにランダムな歪み形状を持つ
+   * あるスロットが採取穴の影響を受けているか判定する
    */
   _getHoleEffect(slotX, slotY, time) {
-    const step = DOT_SIZE + DOT_GAP;
-    const maxPixelR = HOLE_MAX_RADIUS * step;
-
     for (let i = 0; i < this._holes.length; i++) {
       const hole = this._holes[i];
       const elapsed = time - hole.startTime;
@@ -343,16 +344,12 @@ export class PetriRenderer {
       const dist = Math.sqrt(dx * dx + dy * dy);
       const angle = Math.atan2(dy, dx);
 
-      // この角度での歪んだ最大半径
-      const distortedMaxR = getHoleRadiusAtAngle(hole.shape, angle, maxPixelR);
+      const distortedMaxR = getHoleRadiusAtAngle(hole.shape, angle, hole.maxRadius);
 
       if (elapsed < HOLE_EXPAND_MS) {
-        // 拡大フェーズ
         const expandProgress = elapsed / HOLE_EXPAND_MS;
-        const holeRadius = distortedMaxR * expandProgress;
-        if (dist < holeRadius) return 0.0;
+        if (dist < distortedMaxR * expandProgress) return 0.0;
       } else {
-        // 修復フェーズ: 外縁から中心へ埋まる
         const recoverProgress = (elapsed - HOLE_EXPAND_MS) / HOLE_RECOVER_MS;
         const recoverRadius = distortedMaxR * (1.0 - recoverProgress);
         if (dist < recoverRadius) return 0.0;
@@ -402,19 +399,20 @@ export class PetriRenderer {
     const timePhase = (time / WAVE_PERIOD) * Math.PI * 2;
     const wobbleTime = time * EDGE_WOBBLE_SPEED;
 
-    this._updateHoles(time, filled);
+    // 採取穴の寿命管理
+    this._updateHoles(time);
 
-    // 穴による消灯数を制限するカウンター
     const maxHoleOff = Math.floor(filled * HOLE_MAX_OFF_RATIO);
     let holeOffCount = 0;
+    const hasHoles = this._holes.length > 0;
 
     ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.8)`;
 
     for (let k = 0; k < filled; k++) {
       const slot = this._slots[k];
 
-      // 新陳代謝: 穴の影響チェック（上限内のみ消灯）
-      if (holeOffCount < maxHoleOff) {
+      // 採取穴チェック（穴がある時のみ計算）
+      if (hasHoles && holeOffCount < maxHoleOff) {
         const holeEffect = this._getHoleEffect(slot.x, slot.y, time);
         if (holeEffect <= 0) {
           holeOffCount++;
@@ -426,7 +424,6 @@ export class PetriRenderer {
       const spatialPhase = this._calcWavePhase(slot.x, slot.y);
       const wave = Math.sin(timePhase + spatialPhase + slot.phase * 0.3);
 
-      // コア↔外縁の濃淡差を強調
       const depthRatio = k / filled;
       const coreBoost = depthRatio < 0.3 ? 1.0 : (depthRatio < 0.6 ? 0.85 : 0.65);
 
