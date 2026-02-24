@@ -69,6 +69,8 @@ export class GameLoop {
       const amount = amounts[Math.min(harvestLevel - 1, amounts.length - 1)];
       for (const dish of this.state.petriDishes) {
         if (!dish.bacteriaId || dish.count <= 1) continue;
+        // 菌数が回収量を下回る場合は採取しない
+        if (Math.floor(dish.count) < amount) continue;
         const actual = Math.min(amount, Math.floor(dish.count) - 1);
         if (actual > 0) harvest(this.state, dish, actual);
       }
@@ -105,6 +107,8 @@ export class GameLoop {
       const amount = amounts[Math.min(harvestLevel - 1, amounts.length - 1)];
       for (const dish of this.state.petriDishes) {
         if (!dish.bacteriaId || dish.count <= 1) continue;
+        // 菌数が回収量を下回る場合は採取しない
+        if (Math.floor(dish.count) < amount) continue;
         const elapsedMs = now - dish.lastUpdated;
         const elapsedMinutes = Math.floor(Math.min(elapsedMs, 24 * 60 * 60 * 1000) / 60000);
         const totalHarvest = amount * elapsedMinutes;

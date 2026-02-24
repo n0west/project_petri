@@ -336,7 +336,7 @@ function renderSlideContent(slide, index) {
         ${autoOwned ? `
           <button class="btn--pill ${autoOn ? "active" : ""}" data-action="toggle-auto" data-dish="${index}">
             <img class="pill-icon-img" src="assets/Icons/check.svg" alt="" width="16" height="16">
-            <span class="pill-text">${autoOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/秒</span></span>
+            <span class="pill-text">${autoOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/分</span></span>
           </button>
         ` : ""}
         <button class="btn--pill" data-action="change" data-dish="${index}">
@@ -378,7 +378,7 @@ function renderSlideContent(slide, index) {
       const pillIcon = autoToggleBtn.querySelector(".pill-icon-img");
       const pillText = autoToggleBtn.querySelector(".pill-text");
       if (pillIcon) pillIcon.style.opacity = newOn ? "1" : "0.3";
-      if (pillText) pillText.innerHTML = `${newOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/秒</span>`;
+      if (pillText) pillText.innerHTML = `${newOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/分</span>`;
       saveGame(state);
     });
   }
@@ -619,6 +619,9 @@ function onSwipeEnd(e) {
   if (prevIndex !== selectedDishIndex) {
     setupRendererForSlide(selectedDishIndex);
   }
+
+  // スワイプ完了後にフラグをリセット（次の採取ボタン操作を阻害しないため）
+  hasMoved = false;
 }
 
 // === タップ・長押し採取 ===
@@ -642,6 +645,7 @@ function handleTapHarvest(index, event) {
     saveGame(state);
     updateSlideInfo(index);
     showHarvestPopup(event, harvested);
+
   }
 }
 
@@ -686,6 +690,7 @@ function doLongPressHarvest(index, event) {
   if (harvested > 0) {
     updateSlideInfo(index);
     showHarvestPopup(event, harvested);
+
   }
 }
 

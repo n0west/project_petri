@@ -16,8 +16,8 @@
       "ph": "neutral"
     },
     "rarity": "common",
-    "color": "#7EC8A0",
-    "price": 0,
+    "color": "#00E64D",
+    "price": 500,
     "unlockCondition": "initial"
   },
   {
@@ -37,8 +37,8 @@
       "ph": "acidic"
     },
     "rarity": "common",
-    "color": "#C4A6E8",
-    "price": 0,
+    "color": "#BF40FF",
+    "price": 500,
     "unlockCondition": "initial"
   },
   {
@@ -58,7 +58,7 @@
       "ph": "acidic"
     },
     "rarity": "common",
-    "color": "#A8D8EA",
+    "color": "#00D4FF",
     "price": 1000,
     "unlockCondition": "shop"
   },
@@ -79,7 +79,7 @@
       "ph": "alkaline"
     },
     "rarity": "uncommon",
-    "color": "#F4D03F",
+    "color": "#FF8C00",
     "price": 2000,
     "unlockCondition": "shop"
   },
@@ -100,7 +100,7 @@
       "ph": "neutral"
     },
     "rarity": "uncommon",
-    "color": "#F1948A",
+    "color": "#FF3366",
     "price": 1000,
     "unlockCondition": "shop"
   }
