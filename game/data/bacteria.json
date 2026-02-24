@@ -16,8 +16,8 @@
       "ph": "neutral"
     },
     "rarity": "common",
-    "color": "#7EC8A0",
-    "price": 0,
+    "color": "#00E64D",
+    "price": 500,
     "unlockCondition": "initial"
   },
   {
@@ -37,8 +37,8 @@
       "ph": "acidic"
     },
     "rarity": "common",
-    "color": "#C4A6E8",
-    "price": 0,
+    "color": "#BF40FF",
+    "price": 500,
     "unlockCondition": "initial"
   },
   {
@@ -79,7 +79,7 @@
       "ph": "alkaline"
     },
     "rarity": "uncommon",
-    "color": "#FFD700",
+    "color": "#FF8C00",
     "price": 2000,
     "unlockCondition": "shop"
   },

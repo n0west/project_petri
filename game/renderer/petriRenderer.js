@@ -4,8 +4,8 @@
  *
  * 方式: グリッド状に配置した固定ドットで菌の増減を表現。
  * コロニー中心から近い順にドットが埋まる。
- * ウェーブ明滅(3パターン) + 蛍光グロー + 輪郭蠢き。
- * 採取時に穴あきアニメーションで採取を視覚的に表現。
+ * ウェーブ明滅(3パターン) + 輪郭蠢き。
+ * 採取は外側から自然にドットが減る形で表現。
  * 菌のサイズ(S/M/L)で形・大きさが変わる。
  */
 
@@ -24,23 +24,14 @@ const WAVE_PERIOD = 4000;
 /** ウェーブの空間周波数 */
 const WAVE_SPATIAL_FREQ = 0.01;
 
-/** 採取穴: 拡大にかかる時間(ms) */
-const HOLE_EXPAND_MS = 800;
-
-/** 採取穴: 修復にかかる時間(ms) */
-const HOLE_RECOVER_MS = 2000;
-
-/** 採取穴: 基本の最大半径(グリッドステップ数) — harvestRatioで拡縮 */
-const HOLE_BASE_RADIUS = 8;
-
-/** 採取穴: 消灯上限（filled比率） */
-const HOLE_MAX_OFF_RATIO = 0.40;
-
-/** 穴の歪み: 角度分割数 */
-const HOLE_SHAPE_SEGMENTS = 8;
-
 /** 輪郭の蠢き速度 */
 const EDGE_WOBBLE_SPEED = 0.0006;
+
+/** コロニー中心の漂流速度（rad/ms） */
+const COLONY_DRIFT_SPEED = 0.00015;
+
+/** コロニー中心の漂流振幅（px） */
+const COLONY_DRIFT_AMPLITUDE = 2.5;
 
 /**
  * hex→蛍光RGB変換
@@ -88,6 +79,8 @@ function generateColonies(bacteriaId, count) {
     colonies.push({
       ox: Math.cos(angle) * dist,
       oy: Math.sin(angle) * dist,
+      phaseX: rng() * Math.PI * 2,
+      phaseY: rng() * Math.PI * 2,
     });
   }
   return colonies;
@@ -129,29 +122,8 @@ function generateSlots(R, dotSize, gap, colonies, rng) {
   return slots;
 }
 
-/**
- * 穴の歪んだ形状を生成する
- */
-function generateHoleShape() {
-  const shape = [];
-  for (let i = 0; i < HOLE_SHAPE_SEGMENTS; i++) {
-    shape.push(0.4 + Math.random() * 0.6);
-  }
-  return shape;
-}
-
-/**
- * 歪んだ穴の半径を角度から取得する（線形補間）
- */
-function getHoleRadiusAtAngle(shape, angle, baseRadius) {
-  let norm = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
-  const segF = norm * HOLE_SHAPE_SEGMENTS;
-  const seg0 = Math.floor(segF) % HOLE_SHAPE_SEGMENTS;
-  const seg1 = (seg0 + 1) % HOLE_SHAPE_SEGMENTS;
-  const t = segF - Math.floor(segF);
-  const multiplier = shape[seg0] * (1 - t) + shape[seg1] * t;
-  return baseRadius * multiplier;
-}
+/** ドット形状の種類 */
+const DOT_SHAPES = ["circle", "diamond"];
 
 /** ウェーブパターン種別 */
 const WAVE_PATTERNS = 3;
@@ -170,8 +142,7 @@ export class PetriRenderer {
     this._ratio = 0;
     this._waveAngle = 0;
     this._wavePattern = 0;
-    // 採取穴: [{x, y, startTime, shape, maxRadius}]
-    this._holes = [];
+    this._dotShape = "circle";
   }
 
   update(dishData, bacteriaData, capacity) {
@@ -191,11 +162,11 @@ export class PetriRenderer {
         const waveRng = seededRandom(dishData.bacteriaId + "_wave");
         this._waveAngle = waveRng() * Math.PI * 2;
         this._wavePattern = Math.floor(waveRng() * WAVE_PATTERNS);
-        this._holes = [];
+        const shapeRng = seededRandom(dishData.bacteriaId + "_shape");
+        this._dotShape = DOT_SHAPES[Math.floor(shapeRng() * DOT_SHAPES.length)];
       } else {
         this._colonies = [];
         this._slots = [];
-        this._holes = [];
       }
     }
 
@@ -205,33 +176,6 @@ export class PetriRenderer {
 
   _getBacteriaSize(bacteriaData) {
     return bacteriaData?.size || "S";
-  }
-
-  /**
-   * 採取時に呼ばれる — 穴あきアニメーションを発生させる
-   * @param {number} harvestRatio 採取量 / 全体量 (0〜1)
-   */
-  triggerHarvestHole(harvestRatio) {
-    if (this._slots.length === 0) return;
-    const filled = Math.min(this._slots.length, Math.round(this._slots.length * this._ratio));
-    if (filled < 5) return;
-
-    // 穴の中心: filled範囲内のランダムなスロット
-    const holeIndex = Math.floor(Math.random() * filled * 0.8);
-    const slot = this._slots[holeIndex];
-    if (!slot) return;
-
-    // 採取量に応じて穴の大きさを変える
-    const step = DOT_SIZE + DOT_GAP;
-    const scaledRadius = HOLE_BASE_RADIUS * step * Math.max(0.3, Math.min(1.0, harvestRatio * 5));
-
-    this._holes.push({
-      x: slot.x,
-      y: slot.y,
-      startTime: performance.now(),
-      shape: generateHoleShape(),
-      maxRadius: scaledRadius,
-    });
   }
 
   start() {
@@ -324,42 +268,6 @@ export class PetriRenderer {
   }
 
   /**
-   * 採取穴の寿命管理
-   */
-  _updateHoles(time) {
-    const totalLife = HOLE_EXPAND_MS + HOLE_RECOVER_MS;
-    this._holes = this._holes.filter(h => time - h.startTime < totalLife);
-  }
-
-  /**
-   * あるスロットが採取穴の影響を受けているか判定する
-   */
-  _getHoleEffect(slotX, slotY, time) {
-    for (let i = 0; i < this._holes.length; i++) {
-      const hole = this._holes[i];
-      const elapsed = time - hole.startTime;
-
-      const dx = slotX - hole.x;
-      const dy = slotY - hole.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const angle = Math.atan2(dy, dx);
-
-      const distortedMaxR = getHoleRadiusAtAngle(hole.shape, angle, hole.maxRadius);
-
-      if (elapsed < HOLE_EXPAND_MS) {
-        const expandProgress = elapsed / HOLE_EXPAND_MS;
-        if (dist < distortedMaxR * expandProgress) return 0.0;
-      } else {
-        const recoverProgress = (elapsed - HOLE_EXPAND_MS) / HOLE_RECOVER_MS;
-        const recoverRadius = distortedMaxR * (1.0 - recoverProgress);
-        if (dist < recoverRadius) return 0.0;
-      }
-    }
-
-    return 1.0;
-  }
-
-  /**
    * ウェーブの位相をスロット位置から計算する
    */
   _calcWavePhase(slotX, slotY) {
@@ -399,33 +307,47 @@ export class PetriRenderer {
     const timePhase = (time / WAVE_PERIOD) * Math.PI * 2;
     const wobbleTime = time * EDGE_WOBBLE_SPEED;
 
-    // 採取穴の寿命管理
-    this._updateHoles(time);
+    ctx.shadowBlur = 0;
 
-    const maxHoleOff = Math.floor(filled * HOLE_MAX_OFF_RATIO);
-    let holeOffCount = 0;
-    const hasHoles = this._holes.length > 0;
+    const theme = document.documentElement.dataset.theme;
+    const driftTime = time * COLONY_DRIFT_SPEED;
 
-    ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.8)`;
+    // コロニー中心をドリフトさせて距離を再計算（グリッド位置は固定のまま）
+    for (let i = 0; i < this._slots.length; i++) {
+      const slot = this._slots[i];
+      let minDist = Infinity;
+      let closestCol = 0;
+      for (let ci = 0; ci < this._colonies.length; ci++) {
+        const col = this._colonies[ci];
+        const cx = col.ox * R + Math.sin(driftTime + col.phaseX) * COLONY_DRIFT_AMPLITUDE;
+        const cy = col.oy * R + Math.cos(driftTime * 0.8 + col.phaseY) * COLONY_DRIFT_AMPLITUDE;
+        const d = (slot.x - cx) * (slot.x - cx) + (slot.y - cy) * (slot.y - cy);
+        if (d < minDist) {
+          minDist = d;
+          closestCol = ci;
+        }
+      }
+      slot.driftDist = Math.sqrt(minDist);
+      slot.colony = closestCol;
+    }
+
+    // ドリフト距離でソート（ほぼソート済みなので高速）
+    this._slots.sort((a, b) => a.driftDist - b.driftDist);
 
     for (let k = 0; k < filled; k++) {
       const slot = this._slots[k];
-
-      // 採取穴チェック（穴がある時のみ計算）
-      if (hasHoles && holeOffCount < maxHoleOff) {
-        const holeEffect = this._getHoleEffect(slot.x, slot.y, time);
-        if (holeEffect <= 0) {
-          holeOffCount++;
-          continue;
-        }
-      }
 
       // ウェーブ明滅
       const spatialPhase = this._calcWavePhase(slot.x, slot.y);
       const wave = Math.sin(timePhase + spatialPhase + slot.phase * 0.3);
 
       const depthRatio = k / filled;
-      const coreBoost = depthRatio < 0.3 ? 1.0 : (depthRatio < 0.6 ? 0.70 : 0.40);
+      // 5段階の濃淡グラデーション（中心→外縁）
+      const coreBoost = depthRatio < 0.15 ? 1.0
+        : depthRatio < 0.35 ? 0.85
+        : depthRatio < 0.55 ? 0.65
+        : depthRatio < 0.75 ? 0.48
+        : 0.30;
 
       const alpha = (0.90 + 0.10 * wave) * coreBoost;
 
@@ -438,31 +360,16 @@ export class PetriRenderer {
 
       const finalAlpha = Math.max(0.15, alpha);
 
+      // グリッド位置は固定（ドットは動かない）
       const drawX = center.x + slot.x;
       const drawY = center.y + slot.y;
 
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${finalAlpha})`;
-      ctx.shadowBlur = depthRatio < 0.3 ? 10 : (depthRatio < 0.6 ? 5 : 2);
 
-      if (size === "S") {
-        ctx.beginPath();
-        ctx.arc(drawX, drawY, halfDot, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (size === "M") {
-        ctx.save();
-        ctx.translate(drawX, drawY);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-halfDot, -halfDot, dotSize, dotSize);
-        ctx.restore();
-      } else {
-        ctx.fillRect(drawX - halfDot, drawY - halfDot, dotSize, dotSize);
-      }
+      this._drawDotShape(ctx, drawX, drawY, halfDot, dotSize);
     }
 
-    ctx.shadowBlur = 0;
-
     // 空きスロット
-    const theme = document.documentElement.dataset.theme;
     const emptyAlpha = theme === "white" ? 0.04 : 0.03;
     ctx.fillStyle = theme === "white"
       ? `rgba(0,0,0,${emptyAlpha})`
@@ -473,6 +380,33 @@ export class PetriRenderer {
       const drawX = center.x + slot.x;
       const drawY = center.y + slot.y;
       ctx.fillRect(drawX - 1, drawY - 1, 2, 2);
+    }
+  }
+
+  /**
+   * ドット形状を描画する（_dotShapeに応じて切り替え）
+   */
+  _drawDotShape(ctx, x, y, halfDot, dotSize) {
+    switch (this._dotShape) {
+      case "circle":
+        ctx.beginPath();
+        ctx.arc(x, y, halfDot, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+
+      case "diamond":
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-halfDot, -halfDot, dotSize, dotSize);
+        ctx.restore();
+        break;
+
+      default:
+        ctx.beginPath();
+        ctx.arc(x, y, halfDot, 0, Math.PI * 2);
+        ctx.fill();
+        break;
     }
   }
 }
