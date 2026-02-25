@@ -15,7 +15,6 @@ const UPGRADE_LABELS = {
   environmentControl:{ name: "環境制御強化",   description: "環境ボーナス +5%" },
   harvestAmount:     { name: "採取量UP",       description: "タップ採取量UP" },
   mediumQuality:     { name: "培養地の質",     description: "増殖速度 +1%" },
-  autoHarvest:       { name: "自動回収装置",   description: "1分ごとに自動で採取量分を回収", initialLevel: 0 },
 };
 
 /** balanceConfigの価格情報とラベルをマージしてUPGRADE_DEFSを生成 */

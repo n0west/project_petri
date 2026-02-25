@@ -3,8 +3,8 @@
  * DOM操作はすべてここに集約する
  */
 
-import { createInitialState, getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock } from "../engine/gameState.js";
-import { calcEffectiveGrowth, calcGrowthPerSecond, calcDensityFactor, calcGrowthEfficiency, tickGrowth, calcOfflineGrowth, placeBacteria, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
+import { createInitialState, getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock, getBoostedBacteria } from "../engine/gameState.js";
+import { calcEffectiveGrowth, calcGrowthEfficiency, calcNetGrowthPerSecond, tickGrowth, calcOfflineGrowth, placeBacteria, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
 import { calcUnitPrice, calcDeliveryIncome, deliver } from "../engine/economy.js";
 import { getAllUpgradeInfo, buyUpgrade, buyBacteria, getAvailableBacteria } from "../engine/shop.js";
 import { saveGame, loadGame, hasSaveData } from "../engine/saveLoad.js";
@@ -15,6 +15,7 @@ import { getBacteriaRatings, formatEnvironment } from "../engine/bacteriaRating.
 import { completeQuest, getQuestRemainingTime, updateActiveQuests } from "../engine/quest.js";
 import { setBalanceConfig, getHarvestAmounts } from "../engine/balanceManager.js";
 import { debugBalance } from "../engine/debugBalance.js";
+import { addExp, generateRewardChoices, applyReward, getExpToNextLevel, getTotalExpForLevel } from "../engine/levelUp.js";
 
 // === 定数 ===
 const CANVAS_SIZE = 300;
@@ -112,7 +113,7 @@ function getDishEnv(dish) {
 function renderBacteriaStats(bacteria) {
   const ratings = getBacteriaRatings(bacteria);
   const env = formatEnvironment(bacteria.environment);
-  return `<div class="bacteria-stats">増殖:<span class="stat-rating">${ratings.growth}</span> 適応:<span class="stat-rating">${ratings.adaptability}</span> 単価:<span class="stat-rating">${ratings.productivity}</span></div><div class="bacteria-env">最適: ${env}</div>`;
+  return `<div class="bacteria-stats">増殖:<span class="stat-rating">${ratings.growth}</span> 適応:<span class="stat-rating">${ratings.adaptability}</span> 単価:<span class="stat-rating">${ratings.productivity}</span> 生命力:<span class="stat-rating">${ratings.vitality}</span></div><div class="bacteria-env">最適: ${env}</div>`;
 }
 
 /** 環境を「中温・中性」形式の文字列にする */
@@ -164,6 +165,16 @@ async function init() {
   restoreTheme();
   document.getElementById("themeToggle").addEventListener("click", cycleTheme);
 
+  // デバッグ: EXP追加ボタン
+  document.getElementById("debugExpBtn").addEventListener("click", () => {
+    const result = addExp(state, 100);
+    updateMoney();
+    if (result.levelsGained.length > 0) {
+      showLevelUpModal(result.levelsGained);
+    }
+    saveGame(state);
+  });
+
   // UI構築
   buildDishSlides();
   renderDishIndicator();
@@ -205,9 +216,14 @@ function onTick() {
 // === ヘッダー ===
 function updateMoney() {
   document.getElementById("money").textContent = `⊙ ${formatNumber(state.player.money)} G`;
-  const cpEl = document.getElementById("contributionPoints");
-  if (cpEl) {
-    cpEl.textContent = `Q ${formatNumber(state.player.contributionPoints || 0)} P`;
+  const expEl = document.getElementById("expDisplay");
+  if (expEl) {
+    const exp = state.player.exp || 0;
+    const level = state.player.labLevel || 1;
+    const currentLevelExp = getTotalExpForLevel(level);
+    const nextLevelExp = getExpToNextLevel(level);
+    const progress = exp - currentLevelExp;
+    expEl.textContent = `Lv.${level} (${formatNumber(progress)}/${formatNumber(nextLevelExp)} EXP)`;
   }
 }
 
@@ -301,7 +317,7 @@ function renderSlideContent(slide, index) {
   slide.innerHTML = `
     <div class="dish-header-info">
       <div class="dish-bacteria-name">${bacteria?.name || "不明"}</div>
-      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　単価 <span class="stat-val">${ratings.productivity}</span></div>
+      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　単価 <span class="stat-val">${ratings.productivity}</span>　生命力 <span class="stat-val">${ratings.vitality}</span></div>
     </div>
 
     <div class="dish-canvas-wrapper">
@@ -433,8 +449,10 @@ function updateSlideInfo(index) {
   const dish = state.petriDishes[index];
   if (!dish || !dish.bacteriaId) return;
 
-  const bacteria = bacteriaMap[dish.bacteriaId];
-  if (!bacteria) return;
+  const baseBacteria = bacteriaMap[dish.bacteriaId];
+  if (!baseBacteria) return;
+
+  const bacteria = getBoostedBacteria(baseBacteria, state);
 
   const countEl = document.querySelector(`[data-count-dish="${index}"]`);
   const rateEl = document.querySelector(`[data-rate-dish="${index}"]`);
@@ -454,11 +472,13 @@ function updateSlideInfo(index) {
     progressEl.style.width = `${fillPct}%`;
   }
 
+  const effGrowth = calcEffectiveGrowth(bacteria, dishEnv, envBonus, mediumMultiplier);
+  const deathRate = bacteria.stats.deathRate || 0;
+
   if (rateEl) {
-    const effGrowth = calcEffectiveGrowth(bacteria, dishEnv, envBonus, mediumMultiplier);
-    const densityFactor = calcDensityFactor(dish.count, capacity);
-    const gps = calcGrowthPerSecond(dish.count, effGrowth, densityFactor);
-    rateEl.textContent = `+${formatGrowthRate(gps)}/秒`;
+    const netGps = calcNetGrowthPerSecond(dish.count, effGrowth, deathRate, capacity);
+    const sign = netGps >= 0 ? "+" : "";
+    rateEl.textContent = `${sign}${formatGrowthRate(netGps)}/秒`;
   }
 
   const effEl = document.querySelector(`[data-eff-dish="${index}"]`);
@@ -467,6 +487,7 @@ function updateSlideInfo(index) {
     const pct = Math.round(efficiency * 100);
     effEl.textContent = `増殖効率 ${pct}%`;
   }
+
 }
 
 /** スワイパーの位置を更新 */
@@ -875,7 +896,7 @@ function renderQuestPanel() {
           <div class="quest-stock">ストック: ${formatNumber(stock)} (納品可能: ${formatNumber(available)})</div>
         </div>
         <div class="quest-right">
-          <div class="quest-reward">${q.reward} pt</div>
+          <div class="quest-reward">${q.reward} EXP</div>
           <button class="btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
         </div>
       </div>
@@ -893,6 +914,9 @@ function renderQuestPanel() {
         saveGame(state);
         updateMoney();
         renderQuestPanel();
+        if (result.levelsGained && result.levelsGained.length > 0) {
+          showLevelUpModal(result.levelsGained);
+        }
       }
     });
   });
@@ -928,13 +952,12 @@ function renderShopPanel() {
   }
   upgradeHtml += `</div>`;
 
-  // シャーレ種類の解放（貢献ポイント）
+  // シャーレ種類の解放（ゴールド）
   const unlocked = state.unlockedDishTypes || [];
-  const cp = state.player.contributionPoints || 0;
   let dishTypeHtml = `<div class="shop-section"><div class="shop-section-title">シャーレ種類の解放</div>`;
   let hasUnlockable = false;
   for (const dt of dishTypeList) {
-    if (dt.contributionCost <= 0) continue; // 初期解放はスキップ
+    if (dt.goldCost <= 0) continue; // 初期解放はスキップ
     const isUnlocked = unlocked.includes(dt.id);
     if (isUnlocked) {
       dishTypeHtml += `
@@ -946,14 +969,14 @@ function renderShopPanel() {
         </div>`;
     } else {
       hasUnlockable = true;
-      const canUnlock = cp >= dt.contributionCost;
+      const canUnlock = state.player.money >= dt.goldCost;
       dishTypeHtml += `
         <div class="shop-item">
           <div class="shop-item-info">
             <div class="shop-item-name">${dt.name}</div>
             <div class="shop-item-desc">${dt.description}</div>
           </div>
-          <span class="shop-item-price" style="color:var(--success)">${dt.contributionCost}pt</span>
+          <span class="shop-item-price">${formatNumber(dt.goldCost)}G</span>
           <button class="btn" data-unlock-dish-type="${dt.id}" ${canUnlock ? "" : "disabled"}>解放</button>
         </div>`;
     }
@@ -1197,6 +1220,73 @@ function formatGrowthRate(gps) {
   if (gps >= 100) return Math.floor(gps).toLocaleString();
   if (gps >= 1) return gps.toFixed(1);
   return gps.toFixed(2);
+}
+
+// === レベルアップモーダル ===
+
+/** レベルアップキュー（複数レベル同時上昇時に順番に表示） */
+let levelUpQueue = [];
+
+/**
+ * レベルアップモーダルを表示する
+ * @param {number[]} levelsGained - 上がったレベルの配列 [2, 3, ...]
+ */
+function showLevelUpModal(levelsGained) {
+  levelUpQueue = [...levelsGained];
+  processLevelUpQueue();
+}
+
+function processLevelUpQueue() {
+  if (levelUpQueue.length === 0) return;
+
+  const level = levelUpQueue.shift();
+  const rewardData = generateRewardChoices(level, state, bacteriaList);
+
+  const overlay = document.getElementById("levelUpModal");
+  const headerEl = document.getElementById("levelUpHeader");
+  const levelEl = document.getElementById("levelUpLevel");
+  const descEl = document.getElementById("levelUpDesc");
+  const choicesEl = document.getElementById("levelUpChoices");
+
+  headerEl.textContent = "LEVEL UP!";
+  levelEl.textContent = `Lv.${level}`;
+
+  choicesEl.innerHTML = "";
+
+  if (rewardData.isMilestone) {
+    descEl.textContent = "特別報酬を獲得！";
+    const reward = rewardData.choices[0];
+    const btn = document.createElement("button");
+    btn.className = "levelup-choice levelup-choice--milestone";
+    btn.innerHTML = `<div class="levelup-choice-label">${reward.label}</div><div class="levelup-choice-desc">${reward.description}</div>`;
+    btn.addEventListener("click", () => {
+      applyReward(state, reward, bacteriaList);
+      overlay.classList.remove("visible");
+      updateMoney();
+      renderShopPanel();
+      saveGame(state);
+      processLevelUpQueue();
+    });
+    choicesEl.appendChild(btn);
+  } else {
+    descEl.textContent = "報酬を1つ選択してください";
+    for (const reward of rewardData.choices) {
+      const btn = document.createElement("button");
+      btn.className = "levelup-choice";
+      btn.innerHTML = `<div class="levelup-choice-label">${reward.label}</div><div class="levelup-choice-desc">${reward.description}</div>`;
+      btn.addEventListener("click", () => {
+        applyReward(state, reward, bacteriaList);
+        overlay.classList.remove("visible");
+        updateMoney();
+        renderShopPanel();
+        saveGame(state);
+        processLevelUpQueue();
+      });
+      choicesEl.appendChild(btn);
+    }
+  }
+
+  overlay.classList.add("visible");
 }
 
 // === 起動 ===

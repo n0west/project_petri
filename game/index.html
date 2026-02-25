@@ -11,8 +11,8 @@
   <!-- ヘッダー（透明オーバーレイ） -->
   <header class="header">
     <div class="header-left">
-      <img class="header-icon" src="assets/Icons/researchpoint.svg" alt="" width="16" height="16">
-      <span class="header-cp" id="contributionPoints">0 P</span>
+      <span class="header-exp" id="expDisplay">Lv.1 (0 EXP)</span>
+      <button class="debug-exp-btn" id="debugExpBtn" title="デバッグ: EXP +100">+EXP</button>
     </div>
     <div class="header-right">
       <img class="header-icon" src="assets/Icons/money.svg" alt="" width="16" height="16">
@@ -60,7 +60,7 @@
     </button>
     <button class="bottom-nav-btn" data-panel="stock">
       <img class="nav-icon" src="assets/Icons/storage.svg" alt="" width="20" height="20">
-      <span class="nav-label">保管庫</span>
+      <span class="nav-label">保管室</span>
     </button>
     <button class="bottom-nav-btn" data-panel="quest">
       <img class="nav-icon" src="assets/Icons/quest.svg" alt="" width="20" height="20">
@@ -71,6 +71,16 @@
       <span class="nav-label">ショップ</span>
     </button>
   </nav>
+
+  <!-- モーダル: レベルアップ -->
+  <div class="modal-overlay" id="levelUpModal">
+    <div class="modal levelup-modal">
+      <div class="levelup-header" id="levelUpHeader">LEVEL UP!</div>
+      <div class="levelup-level" id="levelUpLevel">Lv.2</div>
+      <div class="levelup-desc" id="levelUpDesc">報酬を選択してください</div>
+      <div class="levelup-choices" id="levelUpChoices"></div>
+    </div>
+  </div>
 
   <!-- モーダル: 菌を選択 -->
   <div class="modal-overlay" id="bacteriaModal">

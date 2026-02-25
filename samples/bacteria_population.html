@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>菌アニメーション - 増減連動デモ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #07070f;
+    color: #e0e0e0;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    padding: 20px 16px 40px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 0.9rem;
+    letter-spacing: 0.25em;
+    color: #7fff7f;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 0.6rem;
+    color: #444;
+    margin-bottom: 20px;
+    letter-spacing: 0.1em;
+  }
+
+  /* スライダーコントロール */
+  .controls {
+    max-width: 700px;
+    margin: 0 auto 24px;
+    background: #0d0d18;
+    border: 1px solid #1a1a2e;
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 20px;
+  }
+  .ctrl-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ctrl-row label {
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    display: flex;
+    justify-content: space-between;
+  }
+  .ctrl-row label span { color: #7fff7f; }
+  input[type=range] {
+    width: 100%;
+    accent-color: #7fff7f;
+    height: 3px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  .card {
+    background: #0d0d18;
+    border: 1px solid #1a1a2e;
+    border-radius: 14px;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+  }
+  .card h2 { font-size: 0.6rem; letter-spacing: 0.12em; color: #888; text-transform: uppercase; }
+  .label { font-size: 0.55rem; color: #5f5; letter-spacing: 0.05em; text-align: center; }
+  canvas { border-radius: 50%; display: block; }
+</style>
+</head>
+<body>
+<h1>菌 Population Visualizer</h1>
+<p class="subtitle">スライダーで菌の個数・種類を変更して増減を確認</p>
+
+<!-- コントロール -->
+<div class="controls">
+  <div class="ctrl-row">
+    <label>種A の個数 <span id="vA">500</span></label>
+    <input type="range" id="slA" min="0" max="2000" value="500">
+  </div>
+  <div class="ctrl-row">
+    <label>種B の個数 <span id="vB">300</span></label>
+    <input type="range" id="slB" min="0" max="2000" value="300">
+  </div>
+  <div class="ctrl-row">
+    <label>種C の個数 <span id="vC">0</span></label>
+    <input type="range" id="slC" min="0" max="2000" value="0">
+  </div>
+  <div class="ctrl-row">
+    <label>上限 (容量) <span id="vMax">2000</span></label>
+    <input type="range" id="slMax" min="100" max="5000" value="2000">
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>A. ピクセルドット</h2>
+    <span class="label">粒の数＝個体数<br>ランダム散布</span>
+    <canvas id="c1" width="190" height="190"></canvas>
+  </div>
+  <div class="card">
+    <h2>B. 密度等高線</h2>
+    <span class="label">密度→輪郭線の密度<br>勢力図的表現</span>
+    <canvas id="c2" width="190" height="190"></canvas>
+  </div>
+  <div class="card">
+    <h2>C. ヴェイパー<br>ドット</h2>
+    <span class="label">蛍光色＋グリッド<br>サイバー感</span>
+    <canvas id="c3" width="190" height="190"></canvas>
+  </div>
+</div>
+
+<script>
+// ===== 状態管理 =====
+const state = {
+  counts: [500, 300, 0],   // 種A, B, C の現在個数（描写用・スムージング済み）
+  targets: [500, 300, 0],  // スライダーの目標値
+  maxCount: 2000,
+};
+
+// 種ごとの定義
+const SPECIES = [
+  { hue: 130, name: 'A' },  // 緑
+  { hue: 200, name: 'B' },  // 青
+  { hue: 300, name: 'C' },  // 紫
+];
+
+// スライダー連動
+function bindSlider(id, valId, idx) {
+  const sl = document.getElementById(id);
+  const val = document.getElementById(valId);
+  sl.addEventListener('input', () => {
+    val.textContent = sl.value;
+    state.targets[idx] = parseInt(sl.value);
+  });
+}
+bindSlider('slA', 'vA', 0);
+bindSlider('slB', 'vB', 1);
+bindSlider('slC', 'vC', 2);
+document.getElementById('slMax').addEventListener('input', e => {
+  document.getElementById('vMax').textContent = e.target.value;
+  state.maxCount = parseInt(e.target.value);
+});
+
+// カウントをスムーズに追従
+function updateCounts(dt) {
+  for (let i = 0; i < 3; i++) {
+    const diff = state.targets[i] - state.counts[i];
+    state.counts[i] += diff * Math.min(1, dt * 0.003);
+  }
+}
+
+// ===== 共通: ガラスシャーレ =====
+function drawGlass(ctx, cx, cy, R) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 2.5, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // ハイライト弧
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx - R*0.25, cy - R*0.25, R*0.5, Math.PI*1.1, Math.PI*1.75);
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ===== A: ピクセルドット =====
+(function() {
+  const canvas = document.getElementById('c1');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, R = W/2 - 6;
+  const DOT = 4; // ドットサイズ
+  const GAP = 1;
+  const STEP = DOT + GAP;
+
+  // シャーレ内の全グリッド座標をあらかじめ計算
+  const slots = [];
+  for (let y = -R + DOT; y < R - DOT; y += STEP) {
+    for (let x = -R + DOT; x < R - DOT; x += STEP) {
+      if (x*x + y*y < (R - DOT - 2)*(R - DOT - 2)) {
+        slots.push([cx + x, cy + y]);
+      }
+    }
+  }
+  // スロットをシャッフル（種ごとに前から割り当てるため）
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 1, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = '#060610';
+    ctx.fillRect(0, 0, W, H);
+
+    // 総数に対してスロットに割り当て
+    const total = state.counts.reduce((a,b) => a+b, 0);
+    const capacity = state.maxCount;
+    const filled = Math.min(slots.length, Math.round((total / capacity) * slots.length));
+
+    // 種ごとの割合でスロットを色分け
+    let cursor = 0;
+    for (let si = 0; si < SPECIES.length; si++) {
+      const ratio = total > 0 ? state.counts[si] / total : 0;
+      const count = Math.round(filled * ratio);
+      const sp = SPECIES[si];
+      ctx.fillStyle = `hsl(${sp.hue}, 70%, 55%)`;
+      for (let k = cursor; k < cursor + count && k < slots.length; k++) {
+        const [x, y] = slots[k];
+        // 小さなパルスアニメ（位相をずらして）
+        ctx.beginPath();
+        ctx.arc(x, y, DOT/2, 0, Math.PI*2);
+        ctx.fill();
+      }
+      cursor += count;
+    }
+    // 空きスロット（薄く表示）
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    for (let k = cursor; k < slots.length; k++) {
+      const [x, y] = slots[k];
+      ctx.beginPath();
+      ctx.arc(x, y, DOT/2 * 0.6, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    drawGlass(ctx, cx, cy, R);
+  }
+
+  let last = 0;
+  function loop(t) {
+    updateCounts(t - last); last = t;
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+// ===== B: 密度等高線 =====
+(function() {
+  const canvas = document.getElementById('c2');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, R = W/2 - 6;
+
+  // 種ごとのランダムな「密集中心」を複数持つ
+  const centers = SPECIES.map((sp, si) => {
+    return Array.from({length: 4}, () => {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * R * 0.5;
+      return { x: cx + Math.cos(a)*r, y: cy + Math.sin(a)*r, phase: Math.random()*Math.PI*2 };
+    });
+  });
+
+  // オフスクリーンで密度マップを計算（低解像度）
+  const SCALE = 3;
+  const SW = Math.floor(W / SCALE), SH = Math.floor(H / SCALE);
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 1, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = '#060610';
+    ctx.fillRect(0, 0, W, H);
+    // 寒天ベース
+    ctx.fillStyle = 'rgba(120,180,120,0.04)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, R-1, 0, Math.PI*2);
+    ctx.fill();
+
+    // 各種の密度を等高線的に描画
+    for (let si = 0; si < SPECIES.length; si++) {
+      const ratio = state.counts[si] / state.maxCount;
+      if (ratio < 0.005) continue;
+      const sp = SPECIES[si];
+      const cs = centers[si];
+
+      // 等高線の数 = 密度に比例
+      const rings = Math.floor(ratio * 12) + 1;
+
+      for (const c of cs) {
+        // 中心がゆっくり漂う
+        const wobX = Math.sin(t * 0.0003 + c.phase) * 8;
+        const wobY = Math.cos(t * 0.00025 + c.phase + 1) * 8;
+        const px = c.x + wobX, py = c.y + wobY;
+
+        for (let ring = rings; ring >= 1; ring--) {
+          const ringR = (ring / rings) * R * 0.38 * (0.5 + ratio);
+          const alpha = (1 - ring / (rings+1)) * ratio * 0.9;
+          ctx.beginPath();
+          ctx.arc(px, py, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = `hsla(${sp.hue}, 75%, 55%, ${alpha})`;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+          // 最内部を薄く塗る
+          if (ring === 1) {
+            ctx.fillStyle = `hsla(${sp.hue}, 70%, 45%, ${ratio * 0.25})`;
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    ctx.restore();
+    drawGlass(ctx, cx, cy, R);
+  }
+
+  let last = 0;
+  function loop(t) {
+    updateCounts(t - last); last = t;
+    draw(t);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+// ===== C: ヴェイパーウェイブドット =====
+(function() {
+  const canvas = document.getElementById('c3');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, R = W/2 - 6;
+
+  // ヴェイパーウェイブ配色で上書き
+  const VAPOR_SPECIES = [
+    { hue: 185, name: 'A', shape: 'circle' },    // シアン
+    { hue: 315, name: 'B', shape: 'diamond' },   // マゼンタ
+    { hue: 55,  name: 'C', shape: 'square' },    // イエロー
+  ];
+
+  const DOT = 5;
+  const STEP = DOT + 2;
+
+  // スロット生成（ランダムではなくグリッド配置）
+  const slots = [];
+  for (let y = -R + DOT*2; y < R - DOT*2; y += STEP) {
+    for (let x = -R + DOT*2; x < R - DOT*2; x += STEP) {
+      if (x*x + y*y < (R - DOT*2 - 2)*(R - DOT*2 - 2)) {
+        slots.push([cx + x, cy + y]);
+      }
+    }
+  }
+  // シャッフル
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+
+  function drawDot(x, y, shape, hue, size, t, idx) {
+    const pulse = 1 + 0.15 * Math.sin(t * 0.002 + idx * 0.3);
+    const s = size * pulse;
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = `hsl(${hue}, 100%, 70%)`;
+    ctx.fillStyle = `hsl(${hue}, 90%, 65%)`;
+
+    if (shape === 'circle') {
+      ctx.beginPath();
+      ctx.arc(x, y, s/2, 0, Math.PI*2);
+      ctx.fill();
+    } else if (shape === 'diamond') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI/4);
+      ctx.fillRect(-s/2, -s/2, s, s);
+      ctx.restore();
+    } else {
+      ctx.fillRect(x - s/2, y - s/2, s, s);
+    }
+    // ハイライト
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    if (shape === 'circle') {
+      ctx.beginPath();
+      ctx.arc(x - s*0.15, y - s*0.15, s*0.18, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 1, 0, Math.PI * 2);
+    ctx.clip();
+
+    // ヴェイパーウェイブ背景
+    const bg = ctx.createRadialGradient(cx, cy*0.8, 0, cx, cy, R);
+    bg.addColorStop(0, '#0d0520');
+    bg.addColorStop(1, '#050310');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // グリッドライン（薄く）
+    ctx.strokeStyle = 'rgba(100,50,180,0.12)';
+    ctx.lineWidth = 0.5;
+    const GRID = 18;
+    for (let x = cx % GRID; x < W; x += GRID) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = cy % GRID; y < H; y += GRID) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    const total = state.counts.reduce((a,b)=>a+b,0);
+    const capacity = state.maxCount;
+    const filled = Math.min(slots.length, Math.round((total / capacity) * slots.length));
+
+    let cursor = 0;
+    for (let si = 0; si < VAPOR_SPECIES.length; si++) {
+      const ratio = total > 0 ? state.counts[si] / total : 0;
+      const count = Math.round(filled * ratio);
+      const sp = VAPOR_SPECIES[si];
+      for (let k = cursor; k < cursor + count && k < slots.length; k++) {
+        const [x, y] = slots[k];
+        drawDot(x, y, sp.shape, sp.hue, DOT, t, k);
+      }
+      cursor += count;
+    }
+    // 空きスロット
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(100,50,180,0.08)';
+    for (let k = cursor; k < slots.length; k++) {
+      const [x, y] = slots[k];
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+    }
+
+    ctx.restore();
+    drawGlass(ctx, cx, cy, R);
+  }
+
+  let last = 0;
+  function loop(t) {
+    updateCounts(t - last); last = t;
+    draw(t);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -159,6 +159,30 @@ body {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
+.header-exp {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.debug-exp-btn {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.debug-exp-btn:active {
+  opacity: 1;
+  background: var(--accent);
+  color: var(--bg);
+}
+
 .header-icon {
   flex-shrink: 0;
   opacity: 0.85;
@@ -357,6 +381,17 @@ body {
 .dish-growth-rate {
   font-size: 0.7rem;
   color: var(--text-secondary);
+}
+
+.dish-equilibrium {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.dish-death-rate {
+  font-size: 0.7rem;
+  color: var(--accent);
+  opacity: 0.7;
 }
 
 /* === ガラス風シャーレ === */
@@ -1089,6 +1124,80 @@ body {
   display: flex;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* === レベルアップモーダル === */
+.levelup-modal {
+  text-align: center;
+  padding: 32px 24px;
+}
+
+.levelup-header {
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.levelup-level {
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.levelup-desc {
+  font-size: 0.85rem;
+  color: var(--text-sub);
+  margin-bottom: 20px;
+}
+
+.levelup-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.levelup-choice {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.levelup-choice:hover {
+  border-color: var(--accent);
+}
+
+.levelup-choice:active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.levelup-choice:active .levelup-choice-desc {
+  color: var(--bg);
+}
+
+.levelup-choice--milestone {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb, 100, 200, 255), 0.08);
+}
+
+.levelup-choice-label {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.levelup-choice-desc {
+  font-size: 0.8rem;
+  color: var(--text-sub);
 }
 
 /* === レスポンシブ === */

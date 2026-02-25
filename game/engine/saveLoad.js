@@ -6,7 +6,7 @@
 import { createInitialState } from "./gameState.js";
 
 const SAVE_KEY = "baiyou_lab_save";
-const CURRENT_VERSION = "0.4.0";
+const CURRENT_VERSION = "0.5.0";
 
 /**
  * ゲーム状態をlocalStorageに保存する
@@ -144,6 +144,14 @@ function migrate(data) {
   // v0.3.0 → v0.4.0: 自動回収スイッチ追加
   if (data.autoHarvestEnabled === undefined) {
     data.autoHarvestEnabled = true;
+  }
+
+  // v0.4.0 → EXP/レベルシステム追加
+  if (data.player.exp === undefined) {
+    data.player.exp = 0;
+  }
+  if (data.player.labLevel === undefined) {
+    data.player.labLevel = 1;
   }
 
   data.meta.version = CURRENT_VERSION;

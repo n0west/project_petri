@@ -5,11 +5,12 @@
 菌培養をテーマにした放置系インフレゲーム（ブラウザゲーム）。
 プレイヤーは研究ラボの所長として、シャーレで菌を培養・採取・納品し、ラボを拡張していく。
 
-- 企画書: `GAME_DESIGN.md`
-- MVP仕様書: `MVP_SPEC.md`
-- ゲームフロー図: `gameflow.mermaid`
+- 現行仕様書: `CURRENT_SPEC.md`（0.1.0〜の実装仕様。最優先で参照）
+- 初期企画書: `initialdoc/GAME_DESIGN.md`（原本・参考用）
+- 初期MVP仕様書: `initialdoc/MVP_SPEC.md`（原本・参考用）
+- ゲームフロー図: `images/gameflow_0.0.15.png`
 
-実装判断に迷ったら、まず上記ドキュメントを参照すること。
+実装判断に迷ったら、まず `CURRENT_SPEC.md` を参照すること。
 
 ## 技術構成
 

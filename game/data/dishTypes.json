@@ -4,7 +4,7 @@
     "name": "ノーマルシャーレ",
     "description": "中温・中性の標準環境",
     "environment": { "temperature": "medium", "ph": "neutral" },
-    "contributionCost": 0,
+    "goldCost": 0,
     "isFixed": true
   },
   {
@@ -12,7 +12,7 @@
     "name": "酸性シャーレ",
     "description": "中温・酸性環境",
     "environment": { "temperature": "medium", "ph": "acidic" },
-    "contributionCost": 50,
+    "goldCost": 500,
     "isFixed": true
   },
   {
@@ -20,7 +20,7 @@
     "name": "アルカリ性シャーレ",
     "description": "中温・アルカリ性環境",
     "environment": { "temperature": "medium", "ph": "alkaline" },
-    "contributionCost": 50,
+    "goldCost": 500,
     "isFixed": true
   },
   {
@@ -28,7 +28,7 @@
     "name": "低温シャーレ",
     "description": "低温・中性環境",
     "environment": { "temperature": "low", "ph": "neutral" },
-    "contributionCost": 100,
+    "goldCost": 1000,
     "isFixed": true
   },
   {
@@ -36,7 +36,7 @@
     "name": "高温シャーレ",
     "description": "高温・中性環境",
     "environment": { "temperature": "high", "ph": "neutral" },
-    "contributionCost": 100,
+    "goldCost": 1000,
     "isFixed": true
   },
   {
@@ -44,7 +44,7 @@
     "name": "低温酸性シャーレ",
     "description": "低温・酸性環境",
     "environment": { "temperature": "low", "ph": "acidic" },
-    "contributionCost": 200,
+    "goldCost": 2000,
     "isFixed": true
   },
   {
@@ -52,7 +52,7 @@
     "name": "低温アルカリ性シャーレ",
     "description": "低温・アルカリ性環境",
     "environment": { "temperature": "low", "ph": "alkaline" },
-    "contributionCost": 200,
+    "goldCost": 2000,
     "isFixed": true
   },
   {
@@ -60,7 +60,7 @@
     "name": "高温酸性シャーレ",
     "description": "高温・酸性環境",
     "environment": { "temperature": "high", "ph": "acidic" },
-    "contributionCost": 200,
+    "goldCost": 2000,
     "isFixed": true
   },
   {
@@ -68,7 +68,7 @@
     "name": "高温アルカリ性シャーレ",
     "description": "高温・アルカリ性環境",
     "environment": { "temperature": "high", "ph": "alkaline" },
-    "contributionCost": 200,
+    "goldCost": 2000,
     "isFixed": true
   },
   {
@@ -76,7 +76,7 @@
     "name": "フリーシャーレ",
     "description": "環境を自由に設定できる最上位シャーレ",
     "environment": { "temperature": "medium", "ph": "neutral" },
-    "contributionCost": 500,
+    "goldCost": 5000,
     "isFixed": false
   }
 ]

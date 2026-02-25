@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>菌 Pixel Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #07070f;
+    color: #e0e0e0;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    gap: 20px;
+  }
+  h1 {
+    font-size: 0.9rem;
+    letter-spacing: 0.25em;
+    color: #7fff7f;
+    text-transform: uppercase;
+  }
+  .subtitle {
+    font-size: 0.6rem;
+    color: #444;
+    letter-spacing: 0.1em;
+    margin-top: -14px;
+  }
+
+  /* シャーレ */
+  .petri-wrap {
+    position: relative;
+    width: 280px;
+    height: 280px;
+  }
+  #petri {
+    border-radius: 50%;
+    display: block;
+  }
+
+  /* 菌種パネル */
+  .species-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 280px;
+  }
+  .species-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #0d0d18;
+    border: 1px solid #1a1a2e;
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+  .species-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .species-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .species-name {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    color: #aaa;
+  }
+  .species-count {
+    font-size: 0.75rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+  }
+  .bar-bg {
+    height: 4px;
+    background: #1a1a2e;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+  .btn-group {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+  }
+  button {
+    background: #0d0d18;
+    border: 1px solid #2a2a3e;
+    color: #7fff7f;
+    font-family: 'Courier New', monospace;
+    font-size: 0.65rem;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: background 0.15s;
+  }
+  button:hover { background: #1a1a2e; }
+  button.minus { color: #ff7f7f; }
+</style>
+</head>
+<body>
+<h1>菌 Pixel Showcase</h1>
+<p class="subtitle">色・形による種差別化 + 増減デモ</p>
+
+<div class="petri-wrap">
+  <canvas id="petri" width="280" height="280"></canvas>
+</div>
+
+<div class="species-panel" id="panel"></div>
+
+<script>
+const W = 280, H = 280;
+const cx = W/2, cy = H/2, R = W/2 - 7;
+const PIXEL = 7; // ドットサイズ
+
+const canvas = document.getElementById('petri');
+const ctx = canvas.getContext('2d');
+
+// ===== 菌種定義 =====
+// shape: 'circle' | 'square' | 'diamond' | 'cross' | 'ring'
+const SPECIES_DEF = [
+  { id: 0, name: 'プラズミン',   hue: 190, shape: 'circle',  maxCount: 120 },
+  { id: 1, name: 'ネバネバス',   hue: 100, shape: 'square',  maxCount: 100 },
+  { id: 2, name: 'クリムゾナ',   hue: 0,   shape: 'diamond', maxCount: 80  },
+  { id: 3, name: 'ゴールデリス', hue: 45,  shape: 'cross',   maxCount: 90  },
+];
+
+// ===== グリッド座標のリスト（円内のみ） =====
+const GRID_CELLS = [];
+const cols = Math.floor(W / PIXEL);
+const rows = Math.floor(H / PIXEL);
+for (let r = 0; r < rows; r++) {
+  for (let c = 0; c < cols; c++) {
+    const px = c * PIXEL + PIXEL/2;
+    const py = r * PIXEL + PIXEL/2;
+    const dx = px - cx, dy = py - cy;
+    if (dx*dx + dy*dy < (R - PIXEL)*(R - PIXEL)) {
+      GRID_CELLS.push({ gx: c, gy: r, px, py, dist: Math.sqrt(dx*dx+dy*dy) });
+    }
+  }
+}
+const TOTAL_CELLS = GRID_CELLS.length;
+
+// ===== 状態管理 =====
+// grid[gy][gx] = { speciesId, opacity, born }
+const grid = Array.from({length: rows}, () => Array(cols).fill(null));
+
+// 各種の実際のドットリスト
+const speciesState = SPECIES_DEF.map(s => ({
+  ...s,
+  count: 0,       // 目標個数
+  dots: [],       // 現在表示中のセル座標リスト
+}));
+
+// ===== ドット描画関数 =====
+function drawDot(x, y, size, hue, opacity, shape) {
+  const s = size * 0.82;
+  const hs = s / 2;
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = `hsl(${hue}, 75%, 60%)`;
+  ctx.shadowBlur = 5;
+  ctx.shadowColor = `hsla(${hue}, 100%, 65%, 0.6)`;
+
+  switch(shape) {
+    case 'circle':
+      ctx.beginPath();
+      ctx.arc(x, y, hs, 0, Math.PI * 2);
+      ctx.fill();
+      // ハイライト
+      ctx.globalAlpha = opacity * 0.45;
+      ctx.fillStyle = `hsl(${hue}, 60%, 90%)`;
+      ctx.beginPath();
+      ctx.arc(x - hs*0.3, y - hs*0.3, hs * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+
+    case 'square':
+      ctx.beginPath();
+      ctx.roundRect(x - hs, y - hs, s, s, s * 0.18);
+      ctx.fill();
+      ctx.globalAlpha = opacity * 0.35;
+      ctx.fillStyle = `hsl(${hue}, 60%, 90%)`;
+      ctx.fillRect(x - hs + 1, y - hs + 1, s * 0.4, s * 0.4);
+      break;
+
+    case 'diamond':
+      ctx.beginPath();
+      ctx.moveTo(x, y - hs);
+      ctx.lineTo(x + hs, y);
+      ctx.lineTo(x, y + hs);
+      ctx.lineTo(x - hs, y);
+      ctx.closePath();
+      ctx.fill();
+      break;
+
+    case 'cross':
+      const t = s * 0.3;
+      ctx.beginPath();
+      ctx.roundRect(x - t/2, y - hs, t, s, t*0.3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(x - hs, y - t/2, s, t, t*0.3);
+      ctx.fill();
+      break;
+
+    case 'ring':
+      ctx.beginPath();
+      ctx.arc(x, y, hs, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = '#060610';
+      ctx.beginPath();
+      ctx.arc(x, y, hs * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+}
+
+// ===== ドットのアニメーション状態 =====
+// 各ドットに opacity と born タイムスタンプを持たせる
+const dotState = new Map(); // key: `${gx},${gy}` → { opacity, target, speciesId, born }
+
+// ===== 増減ロジック =====
+function getOccupied() {
+  const occupied = new Set();
+  for (const [key] of dotState) occupied.add(key);
+  return occupied;
+}
+
+function addDots(species, n) {
+  const occupied = getOccupied();
+  const available = GRID_CELLS.filter(c => !occupied.has(`${c.gx},${c.gy}`));
+  // 既存ドットの近くから優先的に広がる（コロニー感）
+  const existing = [...dotState.entries()]
+    .filter(([,v]) => v.speciesId === species.id)
+    .map(([k]) => { const [gx,gy] = k.split(',').map(Number); return {gx,gy}; });
+
+  let pool;
+  if (existing.length > 0) {
+    // 既存ドットの重心に近いセルを優先
+    const meanX = existing.reduce((s,d) => s+d.gx,0) / existing.length;
+    const meanY = existing.reduce((s,d) => s+d.gy,0) / existing.length;
+    pool = available.sort((a,b) => {
+      const da = (a.gx-meanX)**2+(a.gy-meanY)**2;
+      const db = (b.gx-meanX)**2+(b.gy-meanY)**2;
+      return da - db + (Math.random()-0.5)*80;
+    });
+  } else {
+    // 初回はランダム
+    pool = available.sort(() => Math.random()-0.5);
+  }
+
+  for (let i = 0; i < Math.min(n, pool.length); i++) {
+    const cell = pool[i];
+    const key = `${cell.gx},${cell.gy}`;
+    dotState.set(key, { opacity: 0, target: 1, speciesId: species.id, born: performance.now() });
+  }
+}
+
+function removeDots(species, n) {
+  const keys = [...dotState.entries()]
+    .filter(([,v]) => v.speciesId === species.id)
+    .map(([k]) => k);
+  const toRemove = keys.sort(() => Math.random()-0.5).slice(0, n);
+  for (const key of toRemove) {
+    const d = dotState.get(key);
+    if (d) d.target = 0;
+  }
+}
+
+// ===== UI構築 =====
+const panel = document.getElementById('panel');
+speciesState.forEach((sp, i) => {
+  const row = document.createElement('div');
+  row.className = 'species-row';
+  row.innerHTML = `
+    <canvas class="species-icon" id="icon${i}" width="28" height="28"></canvas>
+    <div class="species-info">
+      <div class="species-name" style="color:hsl(${sp.hue},70%,65%)">${sp.name}</div>
+      <div class="species-count" id="cnt${i}" style="color:hsl(${sp.hue},80%,70%)">0 個</div>
+      <div class="bar-bg"><div class="bar-fill" id="bar${i}" style="background:hsl(${sp.hue},70%,50%);width:0%"></div></div>
+    </div>
+    <div class="btn-group">
+      <button class="plus" onclick="changeCount(${i}, +20)">+20</button>
+      <button class="minus" onclick="changeCount(${i}, -20)">−20</button>
+    </div>
+  `;
+  panel.appendChild(row);
+
+  // アイコン描画
+  const ic = document.getElementById(`icon${i}`);
+  const ictx = ic.getContext('2d');
+  drawDot(14, 14, 14, sp.hue, 1, sp.shape);
+  // アイコン用に再描画
+  const tic = ic.getContext('2d');
+  tic.clearRect(0,0,28,28);
+  tic.fillStyle = '#0d0d18';
+  tic.fillRect(0,0,28,28);
+  drawDotOn(tic, 14, 14, 14, sp.hue, 1, sp.shape);
+});
+
+function drawDotOn(c, x, y, size, hue, opacity, shape) {
+  const s = size * 0.78;
+  const hs = s / 2;
+  c.globalAlpha = opacity;
+  c.fillStyle = `hsl(${hue}, 75%, 60%)`;
+  c.shadowBlur = 6;
+  c.shadowColor = `hsla(${hue}, 100%, 65%, 0.7)`;
+  switch(shape) {
+    case 'circle':
+      c.beginPath(); c.arc(x, y, hs, 0, Math.PI*2); c.fill();
+      c.globalAlpha = opacity*0.4; c.fillStyle = `hsl(${hue},60%,90%)`;
+      c.beginPath(); c.arc(x-hs*0.3, y-hs*0.3, hs*0.38, 0, Math.PI*2); c.fill();
+      break;
+    case 'square':
+      c.beginPath(); c.roundRect(x-hs, y-hs, s, s, s*0.18); c.fill();
+      break;
+    case 'diamond':
+      c.beginPath(); c.moveTo(x,y-hs); c.lineTo(x+hs,y); c.lineTo(x,y+hs); c.lineTo(x-hs,y); c.closePath(); c.fill();
+      break;
+    case 'cross':
+      const t = s*0.35;
+      c.beginPath(); c.roundRect(x-t/2, y-hs, t, s, t*0.3); c.fill();
+      c.beginPath(); c.roundRect(x-hs, y-t/2, s, t, t*0.3); c.fill();
+      break;
+  }
+  c.globalAlpha = 1; c.shadowBlur = 0;
+}
+
+// ===== 外部から呼ぶ増減関数 =====
+window.changeCount = function(spIdx, delta) {
+  const sp = speciesState[spIdx];
+  const prev = sp.count;
+  sp.count = Math.max(0, Math.min(sp.maxCount, sp.count + delta));
+  const diff = sp.count - prev;
+  if (diff > 0) addDots(sp, diff);
+  else if (diff < 0) removeDots(sp, -diff);
+  updateUI(spIdx);
+};
+
+function updateUI(spIdx) {
+  const sp = speciesState[spIdx];
+  const actual = [...dotState.values()].filter(v => v.speciesId === sp.id && v.target > 0).length;
+  document.getElementById(`cnt${spIdx}`).textContent = `${sp.count} 個`;
+  const pct = (sp.count / sp.maxCount * 100).toFixed(0);
+  document.getElementById(`bar${spIdx}`).style.width = `${pct}%`;
+}
+
+// ===== ガラスシャーレ =====
+function drawGlass() {
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 3, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // ハイライト弧
+  ctx.beginPath();
+  ctx.arc(cx - R*0.28, cy - R*0.28, R*0.55, Math.PI*1.1, Math.PI*1.7);
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+}
+
+// ===== メインループ =====
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+
+  // 背景
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 1, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#060610';
+  ctx.fillRect(0, 0, W, H);
+  // 寒天感（うっすら）
+  ctx.fillStyle = 'rgba(120, 200, 130, 0.035)';
+  ctx.fillRect(0, 0, W, H);
+
+  // ドット描画 & opacity アニメーション
+  const toDelete = [];
+  for (const [key, d] of dotState) {
+    const speed = 0.04;
+    if (d.opacity < d.target) d.opacity = Math.min(d.target, d.opacity + speed);
+    else if (d.opacity > d.target) d.opacity = Math.max(d.target, d.opacity - speed);
+
+    if (d.opacity <= 0 && d.target === 0) { toDelete.push(key); continue; }
+
+    const [gx, gy] = key.split(',').map(Number);
+    const px = gx * PIXEL + PIXEL/2;
+    const py = gy * PIXEL + PIXEL/2;
+    const sp = SPECIES_DEF[d.speciesId];
+    // 点滅（ごくわずかに脈動）
+    const pulse = 1 + 0.06 * Math.sin(t * 0.0018 + gx * 0.3 + gy * 0.4);
+    drawDot(px, py, PIXEL * pulse, sp.hue, d.opacity, sp.shape);
+  }
+  for (const k of toDelete) dotState.delete(k);
+
+  ctx.restore();
+  drawGlass();
+
+  requestAnimationFrame(draw);
+}
+
+// ===== 初期デモ: 各種を少し配置しておく =====
+changeCount(0, 30);
+changeCount(1, 25);
+changeCount(2, 20);
+changeCount(3, 15);
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

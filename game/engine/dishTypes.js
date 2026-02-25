@@ -30,23 +30,23 @@ export function getUnlockableDishTypes(dishTypeList, state) {
   const unlocked = state.unlockedDishTypes || [];
   return dishTypeList.filter(dt =>
     !unlocked.includes(dt.id) &&
-    dt.contributionCost > 0 &&
-    (state.player.contributionPoints || 0) >= dt.contributionCost
+    dt.goldCost > 0 &&
+    (state.player.money || 0) >= dt.goldCost
   );
 }
 
 /**
- * シャーレタイプを解放する
+ * シャーレタイプを解放する（ゴールドで購入）
  * @param {object} state - ゲーム全体の状態
  * @param {object} dishType - 解放するdishType
  * @returns {boolean} 成功したか
  */
 export function unlockDishType(state, dishType) {
-  const cp = state.player.contributionPoints || 0;
-  if (cp < dishType.contributionCost) return false;
+  const money = state.player.money || 0;
+  if (money < dishType.goldCost) return false;
   if (state.unlockedDishTypes.includes(dishType.id)) return false;
 
-  state.player.contributionPoints = cp - dishType.contributionCost;
+  state.player.money = money - dishType.goldCost;
   state.unlockedDishTypes.push(dishType.id);
   return true;
 }

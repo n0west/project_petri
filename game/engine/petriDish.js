@@ -3,7 +3,7 @@
  * DOMに一切依存しない純粋な計算関数
  */
 
-import { getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock } from "./gameState.js";
+import { getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock, getBoostedBacteria } from "./gameState.js";
 import { getGrowthDivisor, getMaxOfflineSeconds, getEnvMismatchBase, getAdaptabilityScale } from "./balanceManager.js";
 
 /**
@@ -98,6 +98,65 @@ export function calcGrowthPerSecond(currentCount, effectiveGrowth, densityFactor
 }
 
 /**
+ * 1秒あたりの死亡数を計算する（密度依存 + 最低保証）
+ * 密度が高いほど死亡率が増加する。
+ * 個体数10以上では最低0.01/秒の死亡が発生する（菌の新陳代謝）。
+ * 個体数10未満では密度依存のみ（復帰可能性を保証）。
+ * @param {number} currentCount - 現在の個体数
+ * @param {number} deathRate - 菌の死亡率ステータス (0-100)
+ * @param {number} capacity - シャーレ容量
+ * @returns {number} 1秒あたりの死亡数
+ */
+export function calcDeathPerSecond(currentCount, deathRate, capacity) {
+  if (capacity <= 0 || deathRate <= 0) return 0;
+  const density = currentCount / capacity;
+  const densityDeath = currentCount * (deathRate / getGrowthDivisor()) * density;
+  // 個体数10以上で最低0.01/秒を保証（低密度でも新陳代謝が見える）
+  if (currentCount >= 10) {
+    return Math.max(0.01, densityDeath);
+  }
+  return densityDeath;
+}
+
+/**
+ * 1秒あたりの正味増減数を計算する（増殖 - 死亡）
+ * @param {number} currentCount - 現在の個体数
+ * @param {number} effectiveGrowth - 実効増殖力
+ * @param {number} deathRate - 菌の死亡率ステータス
+ * @param {number} capacity - シャーレ容量
+ * @returns {number} 1秒あたりの正味増減数
+ */
+export function calcNetGrowthPerSecond(currentCount, effectiveGrowth, deathRate, capacity) {
+  const densityFactor = calcDensityFactor(currentCount, capacity);
+  const growth = calcGrowthPerSecond(currentCount, effectiveGrowth, densityFactor);
+  const death = calcDeathPerSecond(currentCount, deathRate, capacity);
+  return growth - death;
+}
+
+/**
+ * 均衡点を計算する（増殖と死亡が釣り合う個体数）
+ * effectiveGrowth * (1 - x²) = deathRate * x  (x = count/capacity)
+ * → effectiveGrowth * x² + deathRate * x - effectiveGrowth = 0
+ * @param {number} effectiveGrowth - 実効増殖力
+ * @param {number} deathRate - 菌の死亡率ステータス
+ * @param {number} capacity - シャーレ容量
+ * @returns {number} 均衡個体数
+ */
+export function calcEquilibriumPoint(effectiveGrowth, deathRate, capacity) {
+  if (deathRate <= 0) return capacity;
+  if (effectiveGrowth <= 0) return 0;
+
+  const a = effectiveGrowth;
+  const b = deathRate;
+  const c = -effectiveGrowth;
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) return 0;
+
+  const x = (-b + Math.sqrt(discriminant)) / (2 * a);
+  return Math.max(0, Math.min(1, x)) * capacity;
+}
+
+/**
  * リアルタイム更新: 1tick（1秒）分の増殖を計算する
  * @param {object} dish - シャーレ状態
  * @param {object} bacteria - 菌データ
@@ -108,19 +167,20 @@ export function calcGrowthPerSecond(currentCount, effectiveGrowth, densityFactor
 export function tickGrowth(dish, bacteria, state, dishEnv) {
   if (!bacteria || dish.count <= 0) return dish.count;
 
+  const boosted = getBoostedBacteria(bacteria, state);
   const capacity = getPetriDishCapacity(state);
-  if (dish.count >= capacity) return capacity;
-
   const env = dishEnv || dish.environmentOverride || { temperature: "medium", ph: "neutral" };
   const envBonus = getEnvironmentBonus(state);
   const mediumMultiplier = getMediumQualityMultiplier(state);
-  const effectiveGrowth = calcEffectiveGrowth(bacteria, env, envBonus, mediumMultiplier);
+  const effectiveGrowth = calcEffectiveGrowth(boosted, env, envBonus, mediumMultiplier);
   const densityFactor = calcDensityFactor(dish.count, capacity);
   const growth = calcGrowthPerSecond(dish.count, effectiveGrowth, densityFactor);
-  const newCount = dish.count + growth;
+  const deathRate = bacteria.stats.deathRate || 0;
+  const death = calcDeathPerSecond(dish.count, deathRate, capacity);
+  const newCount = dish.count + growth - death;
 
   // floatのまま保持（低増殖力の菌が永久に増えないバグを防ぐ。表示時にfloorする）
-  return Math.min(newCount, capacity);
+  return Math.max(0, Math.min(newCount, capacity));
 }
 
 /**
@@ -142,21 +202,28 @@ export function calcOfflineGrowth(dish, bacteria, state, now = Date.now(), dishE
   let elapsedSeconds = elapsedMs / 1000;
   elapsedSeconds = Math.min(elapsedSeconds, getMaxOfflineSeconds());
 
+  const boosted = getBoostedBacteria(bacteria, state);
   const capacity = getPetriDishCapacity(state);
   if (dish.count >= capacity) return capacity;
 
   const env = dishEnv || dish.environmentOverride || { temperature: "medium", ph: "neutral" };
   const envBonus = getEnvironmentBonus(state);
   const mediumMultiplier = getMediumQualityMultiplier(state);
-  const effectiveGrowth = calcEffectiveGrowth(bacteria, env, envBonus, mediumMultiplier);
+  const effectiveGrowth = calcEffectiveGrowth(boosted, env, envBonus, mediumMultiplier);
   const growthPerTick = effectiveGrowth / getGrowthDivisor();
+  const deathRate = bacteria.stats.deathRate || 0;
+  const deathPerTick = deathRate / getGrowthDivisor();
 
-  // 密度鈍化があるため、1秒ずつシミュレーション（最大86400秒=24時間）
+  // 密度鈍化・死亡があるため、1秒ずつシミュレーション（最大86400秒=24時間）
   let count = dish.count;
   for (let t = 0; t < elapsedSeconds; t++) {
     const df = calcDensityFactor(count, capacity);
-    count += count * growthPerTick * df;
+    const density = count / capacity;
+    const growth = count * growthPerTick * df;
+    const death = count * deathPerTick * density;
+    count += growth - death;
     if (count >= capacity) { count = capacity; break; }
+    if (count <= 0) { count = 0; break; }
   }
 
   return count;

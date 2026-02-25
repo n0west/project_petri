@@ -5,6 +5,7 @@
 
 import { removeFromStock } from "./gameState.js";
 import { getQuestConfig, getMinStockReserve } from "./balanceManager.js";
+import { addExp } from "./levelUp.js";
 
 /** 簡易乱数（min-max整数） */
 function randInt(min, max) {
@@ -65,12 +66,13 @@ export function completeQuest(state, quest) {
     return { success: false, message: "ストックの消費に失敗しました" };
   }
 
-  state.player.contributionPoints = (state.player.contributionPoints || 0) + quest.reward;
+  // EXPとして付与（レベルアップ判定も含む）
+  const expResult = addExp(state, quest.reward);
 
   // activeQuestsから削除
   state.activeQuests = state.activeQuests.filter(q => q.id !== quest.id);
 
-  return { success: true, message: `${quest.reward}pt を獲得しました` };
+  return { success: true, message: `${quest.reward} EXP を獲得しました`, levelsGained: expResult.levelsGained };
 }
 
 /**

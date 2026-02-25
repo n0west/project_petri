@@ -13,6 +13,7 @@ export function createInitialState() {
       money: 0,
       labLevel: 1,
       contributionPoints: 0,
+      exp: 0,
     },
 
     petriDishes: [
@@ -39,7 +40,7 @@ export function createInitialState() {
 
     meta: {
       lastSaved: now,
-      version: "0.4.0",
+      version: "0.5.0",
     },
   };
 }
@@ -73,6 +74,34 @@ export function getMediumQualityMultiplier(state) {
 /** 環境ボーナス倍率を取得（環境制御レベルに応じて上昇） */
 export function getEnvironmentBonus(state) {
   return getEnvMatchBonus() + (state.upgrades.environmentControl - 1) * getEnvBonusPerLevel();
+}
+
+/**
+ * レベルアップ報酬のステータスブーストを適用した菌データを返す
+ * @param {object} bacteria - 元の菌データ
+ * @param {object} state - ゲーム状態
+ * @returns {object} ブースト適用済みの菌データ（ブーストがなければ元のまま）
+ */
+export function getBoostedBacteria(bacteria, state) {
+  const boosts = state.bacteriaStatBoosts;
+  if (!boosts) return bacteria;
+
+  const id = bacteria.id;
+  const growthBoost = boosts[`${id}_growth`] || 0;
+  const adaptBoost = boosts[`${id}_adaptability`] || 0;
+  const prodBoost = boosts[`${id}_productivity`] || 0;
+
+  if (growthBoost === 0 && adaptBoost === 0 && prodBoost === 0) return bacteria;
+
+  return {
+    ...bacteria,
+    stats: {
+      ...bacteria.stats,
+      growth: bacteria.stats.growth + growthBoost,
+      adaptability: bacteria.stats.adaptability + adaptBoost,
+      productivity: bacteria.stats.productivity + prodBoost,
+    },
+  };
 }
 
 /** ストックに菌を追加 */

@@ -8,6 +8,7 @@
       "growth": 50,
       "adaptability": 50,
       "productivity": 20,
+      "deathRate": 15,
       "mutationRate": 60,
       "aggression": 10
     },
@@ -29,6 +30,7 @@
       "growth": 30,
       "adaptability": 70,
       "productivity": 50,
+      "deathRate": 8,
       "mutationRate": 40,
       "aggression": 30
     },
@@ -50,6 +52,7 @@
       "growth": 45,
       "adaptability": 30,
       "productivity": 30,
+      "deathRate": 18,
       "mutationRate": 80,
       "aggression": 15
     },
@@ -71,6 +74,7 @@
       "growth": 12,
       "adaptability": 20,
       "productivity": 90,
+      "deathRate": 8,
       "mutationRate": 10,
       "aggression": 60
     },
@@ -92,6 +96,7 @@
       "growth": 38,
       "adaptability": 60,
       "productivity": 40,
+      "deathRate": 12,
       "mutationRate": 50,
       "aggression": 40
     },
@@ -103,5 +108,71 @@
     "color": "#FF3366",
     "price": 1000,
     "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_006",
+    "name": "ヒカリモス",
+    "description": "微弱な蛍光を放つ小型菌。高温中性環境で急速に増殖し、研究素材として重宝される。",
+    "size": "S",
+    "stats": {
+      "growth": 65,
+      "adaptability": 40,
+      "productivity": 35,
+      "deathRate": 25,
+      "mutationRate": 45,
+      "aggression": 5
+    },
+    "environment": {
+      "temperature": "high",
+      "ph": "neutral"
+    },
+    "rarity": "uncommon",
+    "color": "#00FFAA",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_007",
+    "name": "メタモルフ",
+    "description": "環境変化に驚異的な適応力を見せる中型菌。どの培地でも安定して育ち、幅広い依頼に対応できる。",
+    "size": "M",
+    "stats": {
+      "growth": 35,
+      "adaptability": 90,
+      "productivity": 55,
+      "deathRate": 10,
+      "mutationRate": 30,
+      "aggression": 25
+    },
+    "environment": {
+      "temperature": "medium",
+      "ph": "alkaline"
+    },
+    "rarity": "rare",
+    "color": "#FF6EFF",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_008",
+    "name": "アビスコア",
+    "description": "深海の極限環境を模した低温アルカリ培地で真価を発揮する大型菌。圧倒的な生産性を誇るが、増殖は極めて遅い。",
+    "size": "L",
+    "stats": {
+      "growth": 8,
+      "adaptability": 15,
+      "productivity": 100,
+      "deathRate": 5,
+      "mutationRate": 5,
+      "aggression": 70
+    },
+    "environment": {
+      "temperature": "low",
+      "ph": "alkaline"
+    },
+    "rarity": "rare",
+    "color": "#4D79FF",
+    "price": 0,
+    "unlockCondition": "levelUp"
   }
 ]
