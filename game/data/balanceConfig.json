@@ -45,8 +45,7 @@
     "microscope":        { "basePrice": 200,  "priceMultiplier": 2.5,  "maxLevel": 5 },
     "environmentControl":{ "basePrice": 150,  "priceMultiplier": 2.5,  "maxLevel": 5 },
     "harvestAmount":     { "basePrice": 80,   "priceMultiplier": 2.5,  "maxLevel": 6 },
-    "mediumQuality":     { "basePrice": 50,   "priceMultiplier": 1.03, "maxLevel": 9999 },
-    "autoHarvest":       { "basePrice": 500,  "priceMultiplier": 1,    "maxLevel": 1 }
+    "mediumQuality":     { "basePrice": 50,   "priceMultiplier": 1.03, "maxLevel": 9999 }
   },
 
   "quest": {

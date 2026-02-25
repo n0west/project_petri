@@ -88,6 +88,12 @@ export class GameLoop {
 
   /** オフライン分の増殖を全シャーレに反映する */
   applyOfflineProgress(now = Date.now()) {
+    // 自動回収計算用に、増殖反映前の各シャーレの経過時間を保存
+    const elapsedMap = new Map();
+    for (const dish of this.state.petriDishes) {
+      elapsedMap.set(dish.id, now - dish.lastUpdated);
+    }
+
     for (const dish of this.state.petriDishes) {
       if (!dish.bacteriaId || dish.count <= 0) continue;
 
@@ -97,7 +103,6 @@ export class GameLoop {
       const dishEnv = this.getDishEnv ? this.getDishEnv(dish) : undefined;
       dish.count = calcOfflineGrowth(dish, bacteria, this.state, now, dishEnv);
       dish.lastUpdated = now;
-
     }
 
     // オフライン中の自動回収: 経過分数ぶん回収
@@ -107,9 +112,8 @@ export class GameLoop {
       const amount = amounts[Math.min(harvestLevel - 1, amounts.length - 1)];
       for (const dish of this.state.petriDishes) {
         if (!dish.bacteriaId || dish.count <= 1) continue;
-        // 菌数が回収量を下回る場合は採取しない
         if (Math.floor(dish.count) < amount) continue;
-        const elapsedMs = now - dish.lastUpdated;
+        const elapsedMs = elapsedMap.get(dish.id) || 0;
         const elapsedMinutes = Math.floor(Math.min(elapsedMs, 24 * 60 * 60 * 1000) / 60000);
         const totalHarvest = amount * elapsedMinutes;
         const actual = Math.min(totalHarvest, Math.floor(dish.count) - 1);

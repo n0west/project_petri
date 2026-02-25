@@ -5,7 +5,7 @@
  */
 
 import { getBalanceConfig, getGrowthDivisor, getBaseCapacity, getEnvMatchBonus, getHarvestAmounts } from "./balanceManager.js";
-import { calcEnvironmentMultiplier, calcDensityFactor, calcDeathPerSecond, calcEquilibriumPoint, calcEffectiveGrowth } from "./petriDish.js";
+import { calcEnvironmentMultiplier, calcDensityFactor, calcEquilibriumPoint } from "./petriDish.js";
 
 /**
  * 菌ごとの容量到達時間をシミュレーション

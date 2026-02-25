@@ -49,7 +49,7 @@ export function generateQuest(bacteriaList, state, now = Date.now()) {
 }
 
 /**
- * 依頼を達成する（ストックから消費、貢献ポイント付与）
+ * 依頼を達成する（ストックから消費、EXP付与）
  * @param {object} state - ゲーム全体の状態
  * @param {object} quest - 依頼データ
  * @returns {{ success: boolean, message: string }}

@@ -154,6 +154,11 @@ function migrate(data) {
     data.player.labLevel = 1;
   }
 
+  // v0.5.0 → 菌強化ブースト追加
+  if (data.bacteriaStatBoosts === undefined) {
+    data.bacteriaStatBoosts = {};
+  }
+
   data.meta.version = CURRENT_VERSION;
   return data;
 }

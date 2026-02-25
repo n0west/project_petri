@@ -4,10 +4,10 @@
  */
 
 import { createInitialState, getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock, getBoostedBacteria } from "../engine/gameState.js";
-import { calcEffectiveGrowth, calcGrowthEfficiency, calcNetGrowthPerSecond, tickGrowth, calcOfflineGrowth, placeBacteria, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
-import { calcUnitPrice, calcDeliveryIncome, deliver } from "../engine/economy.js";
+import { calcEffectiveGrowth, calcGrowthEfficiency, calcNetGrowthPerSecond, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
+import { calcDeliveryIncome, deliver } from "../engine/economy.js";
 import { getAllUpgradeInfo, buyUpgrade, buyBacteria, getAvailableBacteria } from "../engine/shop.js";
-import { saveGame, loadGame, hasSaveData } from "../engine/saveLoad.js";
+import { saveGame, loadGame } from "../engine/saveLoad.js";
 import { GameLoop } from "../engine/gameLoop.js";
 import { PetriRenderer } from "../renderer/petriRenderer.js";
 import { getDishEnvironment, unlockDishType, changeDishType } from "../engine/dishTypes.js";
