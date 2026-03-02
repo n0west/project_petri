@@ -80,6 +80,11 @@
       border-bottom: 1px solid #1e1e30; white-space: nowrap;
     }
     td { padding: 6px 12px; border-bottom: 1px solid #141425; white-space: nowrap; }
+
+    /* シミュレーション結果テーブル: 幅を詰めて名前と数値を隣接させる */
+    .sim-table { width: auto; }
+    .sim-table th, .sim-table td { padding: 5px 8px; }
+    .sim-table th:first-child, .sim-table td:first-child { padding-left: 10px; }
     tr:hover td { background: #12121f; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .muted { color: #666880; }
@@ -166,16 +171,16 @@
       <span class="h2-note">（アップグレードなし・培養地 L0 のベースライン）</span>
     </h2>
     <div class="table-wrap">
-      <table>
+      <table class="sim-table">
         <thead>
           <tr>
             <th>菌名</th>
-            <th>レア</th>
-            <th>最適環境</th>
             <th class="num">均衡点（最適）</th>
             <th class="num">均衡点（不一致）</th>
             <th class="num">単価 G/個</th>
             <th class="num">G/分 (auto L0)</th>
+            <th>レア</th>
+            <th>最適環境</th>
           </tr>
         </thead>
         <tbody id="simTableBody"></tbody>
@@ -387,21 +392,26 @@ function renderSimTable(list) {
 
     return `<tr>
       <td><span class="color-dot" style="background:${b.color}"></span>${b.name}</td>
-      <td class="rarity-${b.rarity}">${RARITY[b.rarity]}</td>
-      <td>${ENV[optEnv.temperature]} / ${ENV[optEnv.ph]}</td>
       <td class="num">${eqOpt.toLocaleString()}</td>
       <td class="num muted">${eqMis.toLocaleString()}</td>
       <td class="num">${price.toFixed(2)}</td>
       <td class="num">${gpm}</td>
+      <td class="rarity-${b.rarity}">${RARITY[b.rarity]}</td>
+      <td>${ENV[optEnv.temperature]} / ${ENV[optEnv.ph]}</td>
     </tr>`;
   }).join('');
 }
 
 // ── Bacteria CSV table ─────────────────────────────────────────────
 const CSV_COLS = [
-  'id','name','description','size','rarity','color','price','unlockCondition',
-  'growth','adaptability','productivity','deathRate','mutationRate','aggression',
-  'temperature','ph',
+  // 識別・名前
+  'id', 'name',
+  // ステータス（ゲーム表示: 増殖/適応/単価/生命/変異/攻撃）
+  'growth', 'adaptability', 'productivity', 'deathRate', 'mutationRate', 'aggression',
+  // その他プロパティ
+  'size', 'rarity', 'price', 'unlockCondition', 'temperature', 'ph', 'color',
+  // 説明（重要度低いため末尾）
+  'description',
 ];
 const COL_LABEL = {
   id:'ID', name:'名前', description:'説明', size:'サイズ', rarity:'レア', color:'カラー',
@@ -424,10 +434,12 @@ function statCell(val, isDeathRate = false) {
 
 function bacteriaToRow(b) {
   return [
-    b.id, b.name, b.description, b.size, b.rarity, b.color, b.price, b.unlockCondition,
+    b.id, b.name,
     b.stats.growth, b.stats.adaptability, b.stats.productivity, b.stats.deathRate,
     b.stats.mutationRate, b.stats.aggression,
-    b.environment.temperature, b.environment.ph,
+    b.size, b.rarity, b.price, b.unlockCondition,
+    b.environment.temperature, b.environment.ph, b.color,
+    b.description,
   ];
 }
 
