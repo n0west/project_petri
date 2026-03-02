@@ -11,20 +11,21 @@
       background: #0f0f1a;
       color: #c8c8d8;
       padding: 24px;
-      font-size: 13px;
-      line-height: 1.5;
+      font-size: 15px;      /* 全体フォントサイズUP */
+      line-height: 1.6;
     }
-    h1 { color: #e94560; margin-bottom: 4px; font-size: 1.3rem; }
-    .subtitle { color: #555; margin-bottom: 20px; font-size: 12px; }
-    h2 { color: #9999cc; margin-bottom: 10px; font-size: 0.95rem; border-bottom: 1px solid #1e1e30; padding-bottom: 4px; }
-    section { margin-bottom: 28px; }
+    h1 { color: #e94560; margin-bottom: 4px; font-size: 1.4rem; }
+    .subtitle { color: #9090b8; margin-bottom: 20px; font-size: 13px; }
+    h2 { color: #a0a0cc; margin-bottom: 12px; font-size: 1rem; border-bottom: 1px solid #1e1e30; padding-bottom: 5px; }
+    .h2-note { color: #7777aa; font-weight: normal; font-size: 12px; }
+    section { margin-bottom: 32px; }
 
     /* Tabs */
     .tabs { display: flex; gap: 4px; margin-bottom: 24px; }
     .tab-btn {
-      padding: 6px 16px; cursor: pointer;
-      background: #1a1a2e; border: 1px solid #2a2a3e; color: #666;
-      border-radius: 4px; font-family: inherit; font-size: 13px;
+      padding: 7px 18px; cursor: pointer;
+      background: #1a1a2e; border: 1px solid #2a2a3e; color: #8888aa;
+      border-radius: 4px; font-family: inherit; font-size: 14px;
       transition: all 0.15s;
     }
     .tab-btn.active { background: #e94560; color: #fff; border-color: #e94560; }
@@ -34,24 +35,25 @@
     /* Params grid */
     .params-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 8px;
-      margin-bottom: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
     }
     .param-item { display: flex; flex-direction: column; gap: 3px; }
-    .param-item label { color: #666; font-size: 11px; }
+    .param-item label { color: #a0a0c8; font-size: 13px; font-weight: bold; }
     .param-item input {
       background: #0a0a14; border: 1px solid #2a2a3e; color: #e0e0e0;
-      padding: 5px 8px; border-radius: 3px; font-family: inherit; font-size: 13px;
+      padding: 6px 10px; border-radius: 3px; font-family: inherit; font-size: 15px;
     }
     .param-item input:focus { outline: 1px solid #e94560; border-color: #e94560; }
+    .param-desc { color: #7777aa; font-size: 12px; line-height: 1.5; margin-top: 3px; }
 
     /* Buttons */
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
     button {
-      padding: 6px 14px; cursor: pointer;
+      padding: 7px 16px; cursor: pointer;
       background: #1a1a2e; border: 1px solid #2a2a3e; color: #c8c8d8;
-      border-radius: 4px; font-family: inherit; font-size: 12px;
+      border-radius: 4px; font-family: inherit; font-size: 14px;
       transition: all 0.15s;
     }
     button:hover:not(:disabled) { border-color: #e94560; color: #e94560; }
@@ -61,43 +63,70 @@
 
     /* Tables */
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th {
-      background: #08080f; color: #555;
-      text-align: left; padding: 6px 10px;
+      background: #08080f; color: #8080aa;
+      text-align: left; padding: 7px 12px;
       border-bottom: 1px solid #1e1e30; white-space: nowrap;
     }
-    td { padding: 5px 10px; border-bottom: 1px solid #141425; white-space: nowrap; }
+    td { padding: 6px 12px; border-bottom: 1px solid #141425; white-space: nowrap; }
     tr:hover td { background: #12121f; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .muted { color: #444; }
+    .muted { color: #666880; }
     .rarity-common    { color: #88b0d8; }
     .rarity-uncommon  { color: #80d880; }
     .rarity-rare      { color: #d8a860; }
     .rarity-legendary { color: #d060d0; }
 
+    /* Stat ranks — bacteriaRating.js の閾値に完全準拠 (SS/S/A/B/C/D/E/F/G) */
+    [class^="rank-"] { font-size: 11px; margin-left: 3px; }
+    .rank-ss { color: #ff9000; }   /* 90+   橙  */
+    .rank-s  { color: #ffd700; }   /* 80-89 金  */
+    .rank-a  { color: #60d890; }   /* 70-79 緑  */
+    .rank-b  { color: #60c8d0; }   /* 60-69 青緑 */
+    .rank-c  { color: #c8c8d8; }   /* 50-59 白  */
+    .rank-d  { color: #d89060; }   /* 40-49 橙  */
+    .rank-e  { color: #d87878; }   /* 30-39 薄赤 */
+    .rank-f  { color: #d85060; }   /* 20-29 赤  */
+    .rank-g  { color: #a03040; }   /* 0-19  暗赤 */
+
     /* Color swatch */
     .color-dot {
-      display: inline-block; width: 10px; height: 10px;
-      border-radius: 50%; vertical-align: middle; margin-right: 4px;
+      display: inline-block; width: 11px; height: 11px;
+      border-radius: 50%; vertical-align: middle; margin-right: 5px;
       border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    /* Rank legend */
+    .rank-legend {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      background: #0a0a14; border: 1px solid #1e1e30; border-radius: 4px;
+      padding: 12px 16px; margin-top: 12px; font-size: 13px;
+    }
+    .rank-legend-group { display: flex; flex-direction: column; gap: 4px; }
+    .rank-legend-title { color: #8080aa; font-size: 12px; margin-bottom: 2px; }
+    .rank-legend-row { display: flex; gap: 8px; align-items: center; }
+    .rank-badge {
+      display: inline-block; width: 22px; text-align: center;
+      font-size: 11px; font-weight: bold; border-radius: 2px;
+      padding: 1px 2px; background: rgba(255,255,255,0.05);
     }
 
     /* Textarea & status */
     textarea {
       width: 100%; height: 140px;
       background: #0a0a14; border: 1px solid #2a2a3e; color: #c8c8d8;
-      padding: 8px; border-radius: 4px; font-family: inherit; font-size: 12px;
+      padding: 8px; border-radius: 4px; font-family: inherit; font-size: 13px;
       resize: vertical; margin-bottom: 8px;
     }
     .status {
-      font-size: 12px; padding: 6px 10px; border-radius: 3px; margin-top: 6px;
+      font-size: 13px; padding: 7px 12px; border-radius: 3px; margin-top: 8px;
     }
     .status.ok  { background: rgba(80,200,120,0.1); color: #60d890; }
     .status.err { background: rgba(233,69,96,0.1);  color: #e94560; }
 
     /* Note text */
-    .note { color: #444; font-size: 11px; margin-top: 6px; }
+    .note { color: #9090b8; font-size: 13px; margin-top: 8px; line-height: 1.7; }
   </style>
 </head>
 <body>
@@ -121,10 +150,9 @@
   </section>
 
   <section>
-    <h2>シミュレーション結果
-      <small style="color:#444; font-weight:normal; font-size:11px">
-        （アップグレードなし・培養地 L0 のベースライン）
-      </small>
+    <h2>
+      シミュレーション結果
+      <span class="h2-note">（アップグレードなし・培養地 L0 のベースライン）</span>
     </h2>
     <div class="table-wrap">
       <table>
@@ -143,8 +171,9 @@
       </table>
     </div>
     <p class="note">
-      均衡点 = 増殖と死亡が釣り合う個体数（growthDivisorは比率に影響しないため容量・deathRateのみ関係）<br>
-      G/分(auto L0) = 単価 × 自動採取量L0 × (60 ÷ autoIntervalTicks)　不一致環境 = 温度・pH どちらも逆
+      <b>均衡点</b> — 増殖速度と死亡速度が釣り合う個体数。growthDivisor は比率に影響しないため、容量と deathRate の比率のみで決まる。<br>
+      <b>G/分(auto L0)</b> — 単価 × 自動採取量L0 × (60 秒 ÷ autoIntervalTicks)。採取量はデフォルト5個/回、間隔60秒なので1分に1回収穫する想定。<br>
+      <b>不一致環境</b> — 温度・pH の両方を逆にした最悪ケース（例: 低温/酸性 → 高温/アルカリ性）。
     </p>
   </section>
 </div>
@@ -153,7 +182,7 @@
 <div id="csv" class="tab-panel">
   <section>
     <h2>菌データ一覧</h2>
-    <div class="btn-row" style="margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:12px">
       <button id="copyCSVBtn">CSV をクリップボードにコピー</button>
     </div>
     <div class="table-wrap">
@@ -162,6 +191,46 @@
         <tbody id="bacteriaTableBody"></tbody>
       </table>
     </div>
+
+    <!-- Rank legend — bacteriaRating.js の閾値に完全準拠 -->
+    <div class="rank-legend" id="rankLegend">
+      <div class="rank-legend-group">
+        <div class="rank-legend-title">増殖・適応・単価（高いほど良い）</div>
+        <div class="rank-legend-row">
+          <span class="rank-badge rank-ss">SS</span><span style="color:#9090b8">90+</span>
+          <span class="rank-badge rank-s">S</span><span style="color:#9090b8">80+</span>
+          <span class="rank-badge rank-a">A</span><span style="color:#9090b8">70+</span>
+          <span class="rank-badge rank-b">B</span><span style="color:#9090b8">60+</span>
+          <span class="rank-badge rank-c">C</span><span style="color:#9090b8">50+</span>
+          <span class="rank-badge rank-d">D</span><span style="color:#9090b8">40+</span>
+          <span class="rank-badge rank-e">E</span><span style="color:#9090b8">30+</span>
+          <span class="rank-badge rank-f">F</span><span style="color:#9090b8">20+</span>
+          <span class="rank-badge rank-g">G</span><span style="color:#9090b8">0+</span>
+        </div>
+      </div>
+      <div class="rank-legend-group">
+        <div class="rank-legend-title">生命（deathRate 低いほど良い＝ランク逆転）</div>
+        <div class="rank-legend-row">
+          <span class="rank-badge rank-ss">SS</span><span style="color:#9090b8">≤10</span>
+          <span class="rank-badge rank-s">S</span><span style="color:#9090b8">≤20</span>
+          <span class="rank-badge rank-a">A</span><span style="color:#9090b8">≤30</span>
+          <span class="rank-badge rank-b">B</span><span style="color:#9090b8">≤40</span>
+          <span class="rank-badge rank-c">C</span><span style="color:#9090b8">≤50</span>
+          <span class="rank-badge rank-d">D</span><span style="color:#9090b8">≤60</span>
+          <span class="rank-badge rank-e">E</span><span style="color:#9090b8">≤70</span>
+          <span class="rank-badge rank-f">F</span><span style="color:#9090b8">≤80</span>
+          <span class="rank-badge rank-g">G</span><span style="color:#9090b8">81+</span>
+        </div>
+      </div>
+      <div class="rank-legend-group" style="align-self:flex-end">
+        <div class="rank-legend-title">CSV フィールド名との対応</div>
+        <div style="color:#9090b8; font-size:12px; line-height:1.8">
+          増殖 = stats.growth　／　適応 = stats.adaptability<br>
+          単価 = stats.productivity　／　生命 = 100 − stats.deathRate
+        </div>
+      </div>
+    </div>
+
     <p class="note">Google Sheets に貼り付けて編集 → ファイル ＞ ダウンロード ＞ CSV で書き出し → 下のインポートで取り込む</p>
   </section>
 
@@ -181,6 +250,7 @@
 import { setBalanceConfig, getBalanceConfig } from './engine/balanceManager.js';
 import { calcEffectiveGrowth, calcEquilibriumPoint } from './engine/petriDish.js';
 import { calcUnitPrice } from './engine/economy.js';
+import { getStatRating } from './engine/bacteriaRating.js';
 
 // ── State ──────────────────────────────────────────────────────────
 let bacteriaList = [];
@@ -212,15 +282,42 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 
 // ── Params form ────────────────────────────────────────────────────
 const PARAM_DEFS = [
-  { key: 'growth.divisor',               label: '増殖除数 (growth.divisor)',              path: ['growth','divisor'] },
-  { key: 'capacity.base',                label: 'シャーレ容量 (capacity.base)',            path: ['capacity','base'] },
-  { key: 'environment.mismatchBase',     label: '環境不一致ベース (mismatchBase)',           path: ['environment','mismatchBase'] },
-  { key: 'environment.adaptabilityScale',label: '適応力スケール (adaptabilityScale)',        path: ['environment','adaptabilityScale'] },
-  { key: 'economy.productivityDivisor',  label: '生産性除数 (productivityDivisor)',         path: ['economy','productivityDivisor'] },
-  { key: 'economy.basePrices.common',    label: '基本価格 common',                         path: ['economy','basePrices','common'] },
-  { key: 'economy.basePrices.uncommon',  label: '基本価格 uncommon',                       path: ['economy','basePrices','uncommon'] },
-  { key: 'economy.basePrices.rare',      label: '基本価格 rare',                           path: ['economy','basePrices','rare'] },
-  { key: 'economy.basePrices.legendary', label: '基本価格 legendary',                      path: ['economy','basePrices','legendary'] },
+  {
+    key: 'growth.divisor', label: '増殖除数', path: ['growth','divisor'],
+    desc: '全菌の増殖速度の共通分母。小さくすると全体的に速く増える。例: 5000→2500 で約2倍速。増殖と死亡の比率は変わらないため均衡点には影響しない',
+  },
+  {
+    key: 'capacity.base', label: 'シャーレ容量', path: ['capacity','base'],
+    desc: 'シャーレ1枚あたりの最大個体数。容量が増えると均衡点も比例して上昇し、採取量・収益の上限が上がる。アップグレード「シャーレ容量」で更に増加',
+  },
+  {
+    key: 'environment.mismatchBase', label: '環境不一致ベース', path: ['environment','mismatchBase'],
+    desc: '温度またはpHが合わない場合の増殖乗数の最低値。適応力0の菌が両方不一致だと mismatchBase² 倍になる（例: 0.8²=0.64倍）。1.0にするとペナルティなし',
+  },
+  {
+    key: 'environment.adaptabilityScale', label: '適応力スケール', path: ['environment','adaptabilityScale'],
+    desc: '適応力が環境ペナルティを緩和する強さ。不一致時の乗数 = mismatchBase + (適応力 ÷ このスケール)。例: 適応力100・スケール500 → 乗数が+0.2改善',
+  },
+  {
+    key: 'economy.productivityDivisor', label: '生産性除数', path: ['economy','productivityDivisor'],
+    desc: '単価計算の分母。単価 = 基本価格 × (生産性 ÷ このスケール)。小さくするほど全菌の単価が上がる。例: 50→25 で単価2倍',
+  },
+  {
+    key: 'economy.basePrices.common', label: '基本価格 common', path: ['economy','basePrices','common'],
+    desc: 'コモン菌の基本価格倍率。実際の単価 = この値 × (生産性 ÷ 生産性除数)',
+  },
+  {
+    key: 'economy.basePrices.uncommon', label: '基本価格 uncommon', path: ['economy','basePrices','uncommon'],
+    desc: 'アンコモン菌の基本価格倍率。実際の単価 = この値 × (生産性 ÷ 生産性除数)',
+  },
+  {
+    key: 'economy.basePrices.rare', label: '基本価格 rare', path: ['economy','basePrices','rare'],
+    desc: 'レア菌の基本価格倍率。実際の単価 = この値 × (生産性 ÷ 生産性除数)',
+  },
+  {
+    key: 'economy.basePrices.legendary', label: '基本価格 legendary', path: ['economy','basePrices','legendary'],
+    desc: 'レジェンダリー菌の基本価格倍率。実際の単価 = この値 × (生産性 ÷ 生産性除数)',
+  },
 ];
 
 function getAt(obj, path) {
@@ -238,6 +335,7 @@ function buildParamsForm(cfg) {
     return `<div class="param-item">
       <label>${d.label}</label>
       <input type="number" step="any" data-key="${d.key}" value="${val}">
+      <span class="param-desc">${d.desc}</span>
     </div>`;
   }).join('');
 }
@@ -261,7 +359,6 @@ document.getElementById('downloadConfigBtn').addEventListener('click', () => {
 });
 
 // ── Simulation table ───────────────────────────────────────────────
-// 環境の「反対側」（ペナルティが最大になる組み合わせ）
 const OPPOSITE = {
   temperature: { low: 'high', medium: 'low', high: 'low' },
   ph:          { acidic: 'alkaline', neutral: 'acidic', alkaline: 'acidic' },
@@ -269,11 +366,11 @@ const OPPOSITE = {
 
 function renderSimTable(list) {
   const cfg = getBalanceConfig();
-  const capacity    = cfg.capacity?.base ?? 1000;
-  const harvestL0   = (cfg.harvest?.amounts ?? [5])[0];
-  const autoTicks   = cfg.harvest?.autoIntervalTicks ?? 60;
-  const ENV_BONUS   = 1.0; // アップグレードなし（envControl=0 → envBonus=1.0）
-  const MED_MULTI   = 1.0; // 培養地L0
+  const capacity  = cfg.capacity?.base ?? 1000;
+  const harvestL0 = (cfg.harvest?.amounts ?? [5])[0];
+  const autoTicks = cfg.harvest?.autoIntervalTicks ?? 60;
+  const ENV_BONUS = 1.0;
+  const MED_MULTI = 1.0;
 
   document.getElementById('simTableBody').innerHTML = list.map(b => {
     const optEnv = b.environment;
@@ -287,7 +384,6 @@ function renderSimTable(list) {
     const eqOpt  = Math.round(calcEquilibriumPoint(effOpt, b.stats.deathRate, capacity));
     const eqMis  = Math.round(calcEquilibriumPoint(effMis, b.stats.deathRate, capacity));
     const price  = calcUnitPrice(b);
-    // 1分間に何回収穫できるか × L0採取量 × 単価
     const gpm    = +(price * harvestL0 * (60 / autoTicks)).toFixed(1);
 
     return `<tr>
@@ -310,11 +406,22 @@ const CSV_COLS = [
 ];
 const COL_LABEL = {
   id:'ID', name:'名前', description:'説明', size:'サイズ', rarity:'レア', color:'カラー',
-  price:'価格', unlockCondition:'解放条件', growth:'成長', adaptability:'適応',
-  productivity:'生産', deathRate:'死亡', mutationRate:'変異', aggression:'攻撃',
+  price:'価格', unlockCondition:'解放条件',
+  growth:'増殖',       // ゲーム表示: 増殖 (stats.growth)
+  adaptability:'適応', // ゲーム表示: 適応 (stats.adaptability)
+  productivity:'単価', // ゲーム表示: 単価 (stats.productivityが単価計算に直結)
+  deathRate:'生命',    // ゲーム表示: 生命 (= 100 - deathRate で反転。低deathRate=高生命)
+  mutationRate:'変異', aggression:'攻撃',
   temperature:'温度', ph:'pH',
 };
-const NUM_COLS = new Set(['price','growth','adaptability','productivity','deathRate','mutationRate','aggression']);
+
+// bacteriaRating.js の getStatRating と同じ判定を使用
+// deathRate は vitality(100-deathRate)に変換してからランク判定
+function statCell(val, isDeathRate = false) {
+  const ratingVal = isDeathRate ? (100 - val) : val;
+  const rank = getStatRating(ratingVal);
+  return `<td class="num">${val}<span class="rank-${rank.toLowerCase()}">${rank}</span></td>`;
+}
 
 function bacteriaToRow(b) {
   return [
@@ -330,15 +437,24 @@ function renderBacteriaTable(list) {
     '<tr>' + CSV_COLS.map(c => `<th>${COL_LABEL[c]}</th>`).join('') + '</tr>';
 
   document.getElementById('bacteriaTableBody').innerHTML = list.map(b => {
-    const row = bacteriaToRow(b);
-    return '<tr>' + row.map((v, i) => {
-      const col = CSV_COLS[i];
+    return '<tr>' + CSV_COLS.map(col => {
+      const val = (() => {
+        const STAT_KEYS = ['growth','adaptability','productivity','deathRate','mutationRate','aggression'];
+        if (STAT_KEYS.includes(col)) return b.stats[col];
+        if (col === 'temperature' || col === 'ph') return b.environment[col];
+        return b[col];
+      })();
+
       if (col === 'color') {
-        return `<td><span class="color-dot" style="background:${v}"></span>${v}</td>`;
+        return `<td><span class="color-dot" style="background:${val}"></span>${val}</td>`;
       }
-      if (col === 'rarity') return `<td class="rarity-${v}">${RARITY[v] ?? v}</td>`;
-      if (NUM_COLS.has(col)) return `<td class="num">${v}</td>`;
-      return `<td>${v}</td>`;
+      if (col === 'rarity') return `<td class="rarity-${val}">${RARITY[val] ?? val}</td>`;
+      if (col === 'growth' || col === 'adaptability' || col === 'productivity') {
+        return statCell(val);
+      }
+      if (col === 'deathRate') return statCell(val, true); // 生命=100-deathRateで反転
+      if (['price','mutationRate','aggression'].includes(col)) return `<td class="num">${val}</td>`;
+      return `<td>${val}</td>`;
     }).join('') + '</tr>';
   }).join('');
 }
@@ -391,7 +507,7 @@ function csvToBacteria(csvText) {
     const idx = header.indexOf(col);
     return idx >= 0 ? vals[idx] ?? '' : '';
   };
-  return lines.slice(1).filter(l => l.trim()).map((line, i) => {
+  return lines.slice(1).filter(l => l.trim()).map(line => {
     const v = parseCSVLine(line);
     return {
       id:              get(v, 'id'),
@@ -425,10 +541,7 @@ document.getElementById('previewBtn').addEventListener('click', () => {
   importedBacteria = null;
   dlBtn.disabled = true;
 
-  if (!text) {
-    showStatus(statusEl, 'err', 'CSVが空です');
-    return;
-  }
+  if (!text) { showStatus(statusEl, 'err', 'CSVが空です'); return; }
   try {
     const parsed = csvToBacteria(text);
     if (parsed.length === 0) throw new Error('データが0件です');
@@ -469,7 +582,6 @@ const RARITY = {
   common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: 'レジェンダリー',
 };
 
-// ── Start ──────────────────────────────────────────────────────────
 init();
 </script>
 </body>
