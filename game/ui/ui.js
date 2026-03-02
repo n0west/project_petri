@@ -5,7 +5,7 @@
 
 import { createInitialState, getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock, getBoostedBacteria } from "../engine/gameState.js";
 import { calcEffectiveGrowth, calcGrowthEfficiency, calcNetGrowthPerSecond, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
-import { calcDeliveryIncome, deliver } from "../engine/economy.js";
+import { calcDeliveryIncome, calcUnitPrice, deliver } from "../engine/economy.js";
 import { getAllUpgradeInfo, buyUpgrade, buyBacteria, getAvailableBacteria } from "../engine/shop.js";
 import { saveGame, loadGame } from "../engine/saveLoad.js";
 import { GameLoop } from "../engine/gameLoop.js";
@@ -28,10 +28,117 @@ const ENV_LABELS = {
   ph: { acidic: "酸性", neutral: "中性", alkaline: "アルカリ性" },
 };
 
+// 環境バッジSVGファイルマッピング（design/Components のSVGをgame/assets/envbadgesにコピー済み）
+const ENV_BADGE_SVGS = {
+  temperature: { low: "env-low.svg", medium: "env-medium.svg", high: "env-high.svg" },
+  ph: { acidic: "env-acidic.svg", neutral: "env-neutral.svg", alkaline: "env-alkaline.svg" },
+};
+
 const TEMP_VALUES = ["low", "medium", "high"];
 const PH_VALUES = ["acidic", "neutral", "alkaline"];
 
-/** 採取量テーブル（balanceConfigから取得） */
+// 依頼グリッドのスロット数（常に4枠表示）
+const QUEST_GRID_SLOTS = 4;
+
+// === 背景色テーマ ===
+const BG_COLORS = [
+  {
+    id: "black",
+    name: "ブラック",
+    desc: "デフォルト",
+    price: 0,
+    swatchColor: "#32323e", /* テーマを象徴するイメージカラー（実背景色より視認性高） */
+    vars: { "--bg-primary": "#0f0f1a", "--bg-header": "#0a0a14", "--bg-card": "#0e0e0e", "--bg-card-alt": "#1a1a1a", "--grid-color": "rgba(255,255,255,0.05)" },
+  },
+  {
+    id: "blueprint",
+    name: "ブループリント",
+    desc: "深海の青",
+    price: 500,
+    swatchColor: "#1e5fa0", /* テーマを象徴するイメージカラー（深海ブルー） */
+    vars: { "--bg-primary": "#0a1f3a", "--bg-header": "#06182e", "--bg-card": "#0d2444", "--bg-card-alt": "#0e2a50", "--grid-color": "rgba(100,180,255,0.10)" },
+  },
+  {
+    id: "forest",
+    name: "フォレスト",
+    desc: "深緑の闇",
+    price: 500,
+    swatchColor: "#1e6b33", /* テーマを象徴するイメージカラー（深緑） */
+    vars: { "--bg-primary": "#0a1a0f", "--bg-header": "#061208", "--bg-card": "#0d2010", "--bg-card-alt": "#0e2412", "--grid-color": "rgba(0,200,80,0.07)" },
+  },
+  {
+    id: "purple",
+    name: "ディープパープル",
+    desc: "宇宙の紫",
+    price: 800,
+    swatchColor: "#5c2d91", /* テーマを象徴するイメージカラー（宇宙パープル） */
+    vars: { "--bg-primary": "#15082a", "--bg-header": "#0e0520", "--bg-card": "#1a0c30", "--bg-card-alt": "#1e1038", "--grid-color": "rgba(180,100,255,0.08)" },
+  },
+  {
+    id: "cream",
+    name: "クリーム",
+    desc: "明るい研究室",
+    price: 800,
+    swatchColor: "#c8b89a", /* テーマを象徴するイメージカラー（温かみのある中間トーン） */
+    vars: {
+      "--bg-primary":          "#f0ece2",
+      "--bg-header":           "#e2dcd0",
+      "--bg-card":             "#f9f4ea",   /* #ffffffより落ち着いたクリーム色 */
+      "--bg-card-alt":         "#ede8de",
+      "--bg-card-hover":       "#e0d8cc",
+      "--grid-color":          "rgba(0,0,0,0.04)",
+      "--text-primary":        "#2e1f0a",   /* 暖色系の濃い茶色 */
+      "--text-secondary":      "#7a5c3a",   /* 暖色系の中間トーン */
+      "--text-muted":          "#b09878",   /* 暖色系の薄めトーン */
+      "--money-color":         "#2e1f0a",
+      "--border":              "rgba(62, 40, 15, 0.14)",  /* 暖色系ブラウン */
+      "--border-subtle":       "rgba(62, 40, 15, 0.07)",
+      "--badge-bg":            "rgba(62, 40, 15, 0.07)",
+      "--glass-border":        "rgba(62, 40, 15, 0.14)",
+      "--glass-shadow-light":  "rgba(255,255,255,0.8)",
+      "--glass-shadow-dark":   "rgba(62, 40, 15, 0.12)",
+      "--success":             "#2a7a50",
+      "--icon-filter":         "invert(1) sepia(0.4)", /* 白SVGを黒に反転し暖色を付加 */
+      "--mini-dish-border":    "rgba(62, 40, 15, 0.20)",
+      "--mini-dish-bg":        "rgba(255,255,255,0.60)",
+    },
+  },
+];
+
+const BG_COLOR_OWNED_KEY = "petri_owned_colors";
+const BG_COLOR_ACTIVE_KEY = "petri_active_color";
+
+function getOwnedColors() {
+  try { return JSON.parse(localStorage.getItem(BG_COLOR_OWNED_KEY)) || ["black"]; } catch { return ["black"]; }
+}
+function saveOwnedColors(list) { localStorage.setItem(BG_COLOR_OWNED_KEY, JSON.stringify(list)); }
+function getActiveColorId() { return localStorage.getItem(BG_COLOR_ACTIVE_KEY) || "black"; }
+function saveActiveColorId(id) { localStorage.setItem(BG_COLOR_ACTIVE_KEY, id); }
+
+// テーマ切り替え時にリセットが必要な変数一覧（:root のデフォルト値に戻す）
+const THEME_RESETTABLE_VARS = [
+  "--bg-card-hover", "--text-primary", "--text-secondary", "--text-muted",
+  "--money-color", "--border", "--border-subtle", "--badge-bg",
+  "--glass-border", "--glass-shadow-light", "--glass-shadow-dark",
+  "--success", "--icon-filter",
+  "--mini-dish-border", "--mini-dish-bg",
+];
+
+function applyBgColor(colorId) {
+  const color = BG_COLORS.find(c => c.id === colorId);
+  if (!color) return;
+  // まず上書き可能な変数をインラインスタイルから削除（:root 値に戻す）
+  for (const key of THEME_RESETTABLE_VARS) {
+    document.documentElement.style.removeProperty(key);
+  }
+  // テーマ固有の変数を適用
+  for (const [key, val] of Object.entries(color.vars)) {
+    document.documentElement.style.setProperty(key, val);
+  }
+  // renderer のキャンバス背景切り替え用（"white" = ライトテーマ）
+  document.documentElement.dataset.theme = colorId === "cream" ? "white" : "";
+}
+
 function getHarvestAmountsTable() {
   return getHarvestAmounts();
 }
@@ -45,59 +152,32 @@ let dishTypeMap = {};
 let gameLoop;
 let renderer = null;
 let selectedDishIndex = 0;
-let currentPanel = "dish"; // "dish" | "stock" | "shop"
+let currentPanel = "lab"; // "lab" | "storage" | "shop"
+let currentStorageTab = "stock"; // "stock" | "quest"
+let currentShopTab = "upgrade"; // "upgrade" | "bacteria" | "custom"
 
 // スワイプ状態
 let swipeStartX = 0;
-let swipeCurrentX = 0;
 let isSwiping = false;
-
-// タップ採取判定用
 let tapStartX = 0;
 let tapStartY = 0;
 let hasMoved = false;
 
-// 長押し加速採取用
+// 長押し採取用
 let longPressTimer = null;
 let longPressInterval = null;
 let longPressCount = 0;
-const LONG_PRESS_DELAY = 300;            // 長押し開始までの待機(ms)
-const LONG_PRESS_INTERVALS = [300, 200, 150, 100]; // 加速段階ごとの間隔(ms)
-const LONG_PRESS_ACCEL_EVERY = 3;        // N回採取ごとに加速
+const LONG_PRESS_DELAY = 300;
+const LONG_PRESS_INTERVALS = [300, 200, 150, 100];
+const LONG_PRESS_ACCEL_EVERY = 3;
 
-// テーマ
-const THEMES = ["dark", "white", "blueprint"];
-const THEME_STORAGE_KEY = "baiyou_lab_theme";
+// 売却モーダル用
+let sellModalBacteriaId = null;
+
+// 配置モーダル用（菌選択後に表示）
+let placeModalBacteriaId = null;
 
 // === ヘルパー ===
-
-/** テーマを適用する */
-function applyTheme(theme) {
-  document.documentElement.setAttribute("data-theme", theme);
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch (e) { /* ignore */ }
-}
-
-/** テーマを次に切り替える */
-function cycleTheme() {
-  const current = document.documentElement.getAttribute("data-theme") || "dark";
-  const idx = THEMES.indexOf(current);
-  const next = THEMES[(idx + 1) % THEMES.length];
-  applyTheme(next);
-}
-
-/** 保存済みテーマを復元する */
-function restoreTheme() {
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved && THEMES.includes(saved)) {
-      applyTheme(saved);
-      return;
-    }
-  } catch (e) { /* ignore */ }
-  applyTheme("dark");
-}
 
 /** dishのdishTypeオブジェクトを取得 */
 function getDishType(dish) {
@@ -109,11 +189,124 @@ function getDishEnv(dish) {
   return getDishEnvironment(dish, getDishType(dish));
 }
 
-/** 菌のステータスHTML（コンパクト表示 — ストック・ショップ用） */
-function renderBacteriaStats(bacteria) {
+/** 数値をk/M/T表記にフォーマット */
+function formatNumber(n) {
+  if (n >= 1e12) return (n / 1e12).toFixed(1) + "T";
+  if (n >= 1e9)  return (n / 1e9).toFixed(1) + "B";
+  if (n >= 1e6)  return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e4)  return (n / 1e3).toFixed(1) + "k";
+  return n.toLocaleString();
+}
+
+/** 増殖速度の表示フォーマット（小数第2位まで） */
+function formatGrowthRate(gps) {
+  if (gps >= 1e6) return formatNumber(Math.floor(gps));
+  if (gps >= 100) return Math.floor(gps).toLocaleString();
+  if (gps >= 1)   return gps.toFixed(1);
+  return gps.toFixed(2);
+}
+
+/** 環境バッジHTMLを生成（デザインSVG画像を使用） */
+function renderEnvBadge(type, value) {
+  const svgFile = ENV_BADGE_SVGS[type]?.[value];
+  const label = ENV_LABELS[type][value] || value;
+  if (svgFile) {
+    return `<img src="assets/envbadges/${svgFile}" class="env-badge-img" alt="${label}" width="75" height="20">`;
+  }
+  // SVGが見つからない場合のフォールバック
+  return `<span class="env-badge-img" style="font-size:0.72rem;font-weight:700">${label}</span>`;
+}
+
+/** petriRenderer の seededRandom と同じアルゴリズム（形状を決定論的に取得するため） */
+function _dishSeededRandom(seed) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) {
+    h = ((h << 5) - h + seed.charCodeAt(i)) | 0;
+  }
+  return function () {
+    h = (h * 1664525 + 1013904223) | 0;
+    return ((h >>> 0) / 4294967296);
+  };
+}
+
+/** bacteriaId から形状を取得（renderer と同じロジック: "circle" | "diamond"） */
+function _getBacteriaShape(bacteriaId) {
+  if (!bacteriaId) return "circle";
+  const rng = _dishSeededRandom(bacteriaId + "_shape");
+  return rng() < 0.5 ? "circle" : "diamond";
+}
+
+/**
+ * 菌のミニ表示SVGを生成（グリッド上に円形配置 + アンチエイリアス + CSS点滅）
+ * - 硬い円内: 中心=濃(0.9) → 外縁=淡(0.5) のグラデーション
+ * - アンチエイリアス帯: 外縁の外側に淡いドット(0.2→0)を配置して輪郭を丸く見せる
+ * @param {string} color - 菌の色
+ * @param {"bacteria-mini-dish"|"quest-card-dot"|"modal-bacteria-dot"} containerClass
+ * @param {string} bacteriaId - 形状・アニメーション遅延の決定論的シード
+ */
+function renderBacteriaMiniDish(color, containerClass = "bacteria-mini-dish", bacteriaId = "") {
+  const sizeMap = {
+    //                               svgW  gridN  padding  aaBand（アンチエイリアス帯の幅）
+    "bacteria-mini-dish": { svgW: 36, gridN: 7, padding: 2, aaBand: 0.7 },
+    "quest-card-dot":     { svgW: 20, gridN: 3, padding: 1, aaBand: 0.6 },
+    "modal-bacteria-dot": { svgW: 28, gridN: 5, padding: 2, aaBand: 0.6 },
+  };
+  const { svgW, gridN, padding, aaBand } = sizeMap[containerClass] ?? sizeMap["bacteria-mini-dish"];
+
+  const cellSize   = (svgW - 2 * padding) / gridN;
+  const dotSize    = cellSize * 0.72;
+  const center     = (gridN - 1) / 2;
+  const hardRadius = (gridN - 1) / 2;       // 実円半径
+  const softRadius = hardRadius + aaBand;   // アンチエイリアス外縁
+
+  const shape = _getBacteriaShape(bacteriaId);
+  const rng   = _dishSeededRandom(bacteriaId || "default");
+
+  let dots = "";
+  for (let row = 0; row < gridN; row++) {
+    for (let col = 0; col < gridN; col++) {
+      const dist = Math.sqrt((col - center) ** 2 + (row - center) ** 2);
+      if (dist > softRadius) continue;
+
+      let fillOp;
+      if (dist <= hardRadius) {
+        // 実円内: 中心(0.9) → 外縁(0.5) グラデーション
+        fillOp = 0.9 - (dist / Math.max(hardRadius, 1)) * 0.4;
+      } else {
+        // アンチエイリアス帯: 外縁に向かって 0.2 → 0 でフェード
+        fillOp = (softRadius - dist) / aaBand * 0.2;
+      }
+
+      const delay = (rng() * 2.5).toFixed(2);
+      const x = padding + col * cellSize + (cellSize - dotSize) / 2;
+      const y = padding + row * cellSize + (cellSize - dotSize) / 2;
+
+      if (shape === "circle") {
+        const r  = (dotSize / 2).toFixed(1);
+        const cx = (x + dotSize / 2).toFixed(1);
+        const cy = (y + dotSize / 2).toFixed(1);
+        dots += `<circle class="bacteria-dot" cx="${cx}" cy="${cy}" r="${r}" fill="${color}" fill-opacity="${fillOp.toFixed(2)}" style="animation-delay:${delay}s"/>`;
+      } else {
+        // diamond: 菱型（45°回転の正方形）
+        const h = dotSize / 2;
+        dots += `<polygon class="bacteria-dot" points="${(x+h).toFixed(1)},${y.toFixed(1)} ${(x+dotSize).toFixed(1)},${(y+h).toFixed(1)} ${(x+h).toFixed(1)},${(y+dotSize).toFixed(1)} ${x.toFixed(1)},${(y+h).toFixed(1)}" fill="${color}" fill-opacity="${fillOp.toFixed(2)}" style="animation-delay:${delay}s"/>`;
+      }
+    }
+  }
+
+  return `
+    <div class="${containerClass}">
+      <svg width="${svgW}" height="${svgW}" viewBox="0 0 ${svgW} ${svgW}">
+        ${dots}
+      </svg>
+    </div>
+  `;
+}
+
+/** 菌のステータス行HTML */
+function renderStatLine(bacteria) {
   const ratings = getBacteriaRatings(bacteria);
-  const env = formatEnvironment(bacteria.environment);
-  return `<div class="bacteria-stats">増殖:<span class="stat-rating">${ratings.growth}</span> 適応:<span class="stat-rating">${ratings.adaptability}</span> 単価:<span class="stat-rating">${ratings.productivity}</span> 生命力:<span class="stat-rating">${ratings.vitality}</span></div><div class="bacteria-env">最適: ${env}</div>`;
+  return `増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　生命 <span class="stat-val">${ratings.vitality}</span>　単価 <span class="stat-val">${ratings.productivity}</span>`;
 }
 
 /** 環境を「中温・中性」形式の文字列にする */
@@ -125,7 +318,6 @@ function formatEnv(env) {
 
 // === 初期化 ===
 async function init() {
-  // データ読み込み（菌・シャーレタイプ・バランス設定）
   const [bacRes, dtRes, bcRes] = await Promise.all([
     fetch("./data/bacteria.json"),
     fetch("./data/dishTypes.json"),
@@ -136,76 +328,62 @@ async function init() {
   dishTypeList = await dtRes.json();
   dishTypeMap = Object.fromEntries(dishTypeList.map(dt => [dt.id, dt]));
 
-  // バランス定数をエンジン��注入
   const balanceConfig = await bcRes.json();
   setBalanceConfig(balanceConfig);
 
-  // デバッ���コンソール登録（ブラウザコンソールから window.debugBalance() で実行）
+  // デバッグコンソール登録
   window.debugBalance = () => debugBalance(bacteriaList, state);
+  window.debugAddExp = (n = 100) => {
+    const result = addExp(state, n);
+    updateHeader();
+    if (result.levelsGained.length > 0) showLevelUpModal(result.levelsGained);
+    saveGame(state);
+  };
 
-  // ��ーブデータのロードまたは新規作成
   const saved = loadGame();
   if (saved) {
     state = saved;
   } else {
     state = createInitialState();
-    // 初期菌をストックに支給
     const initialBacteria = bacteriaList.filter(b => b.unlockCondition === "initial");
     for (const b of initialBacteria) {
       addToStock(state, b.id, 10);
     }
   }
 
-  // オフライン進行の反映
   const getBacteria = (id) => bacteriaMap[id];
   gameLoop = new GameLoop(state, getBacteria, onTick, getDishEnv, bacteriaList);
   gameLoop.applyOfflineProgress();
 
-  // テーマ復元
-  restoreTheme();
-  document.getElementById("themeToggle").addEventListener("click", cycleTheme);
+  // 保存済み背景色を復元
+  applyBgColor(getActiveColorId());
 
-  // デバッグ: EXP追加ボタン
-  document.getElementById("debugExpBtn").addEventListener("click", () => {
-    const result = addExp(state, 100);
-    updateMoney();
-    if (result.levelsGained.length > 0) {
-      showLevelUpModal(result.levelsGained);
-    }
-    saveGame(state);
-  });
-
-  // UI構築
   buildDishSlides();
   renderDishIndicator();
   setupSwipe();
-  renderBottomNav();
-  updateMoney();
+  setupNavigation();
+  setupStorageTabs();
+  setupShopTabs();
+  setupActionModals();
+  updateHeader();
 
-  // ゲームループ開始
   gameLoop.start();
 
-  // 自動セーブ
   setInterval(() => saveGame(state), AUTO_SAVE_INTERVAL);
-
-  // ブラウザ終了・タブ切り替え時のセーブ
   window.addEventListener("beforeunload", () => saveGame(state));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-      saveGame(state);
-    }
+    if (document.visibilityState === "hidden") saveGame(state);
   });
 }
 
 // === GameLoop コールバック ===
 function onTick() {
-  updateMoney();
-  if (currentPanel === "dish") {
+  updateHeader();
+  if (currentPanel === "lab") {
     updateCurrentSlide();
-  } else if (currentPanel === "quest") {
-    renderQuestPanel();
+  } else if (currentPanel === "storage" && currentStorageTab === "quest") {
+    renderQuestTab();
   }
-  // rendererのupdateは毎tick
   const dish = state.petriDishes[selectedDishIndex];
   if (dish && renderer) {
     const b = dish.bacteriaId ? bacteriaMap[dish.bacteriaId] : null;
@@ -214,22 +392,451 @@ function onTick() {
 }
 
 // === ヘッダー ===
-function updateMoney() {
-  document.getElementById("money").textContent = `⊙ ${formatNumber(state.player.money)} G`;
-  const expEl = document.getElementById("expDisplay");
-  if (expEl) {
-    const exp = state.player.exp || 0;
+function updateHeader() {
+  // Gold表示
+  const moneyEl = document.getElementById("moneyDisplay");
+  if (moneyEl) moneyEl.textContent = `${formatNumber(Math.floor(state.player.money))} G`;
+
+  // LV表示
+  const levelEl = document.getElementById("levelDisplay");
+  const expBarEl = document.getElementById("expBar");
+  if (levelEl && expBarEl) {
     const level = state.player.labLevel || 1;
+    const exp = state.player.exp || 0;
     const currentLevelExp = getTotalExpForLevel(level);
     const nextLevelExp = getExpToNextLevel(level);
     const progress = exp - currentLevelExp;
-    expEl.textContent = `Lv.${level} (${formatNumber(progress)}/${formatNumber(nextLevelExp)} EXP)`;
+    const pct = nextLevelExp > 0 ? Math.min(100, (progress / nextLevelExp) * 100) : 100;
+    levelEl.textContent = level;
+    expBarEl.style.width = `${pct}%`;
   }
 }
 
-// === シャーレスワイパー ===
+// === 下部ナビゲーション ===
+function setupNavigation() {
+  document.querySelectorAll(".bottom-nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchPanel(btn.dataset.panel));
+  });
+}
 
-/** 全スライドを構築する */
+function switchPanel(panel) {
+  currentPanel = panel;
+
+  document.querySelectorAll(".bottom-nav-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.panel === panel);
+  });
+
+  document.getElementById("labPage").classList.toggle("page--active", panel === "lab");
+  document.getElementById("labPage").classList.toggle("page--hidden", panel !== "lab");
+
+  document.getElementById("storagePage").classList.toggle("page--active", panel === "storage");
+  document.getElementById("storagePage").classList.toggle("page--hidden", panel !== "storage");
+
+  document.getElementById("shopPage").classList.toggle("page--active", panel === "shop");
+  document.getElementById("shopPage").classList.toggle("page--hidden", panel !== "shop");
+
+  if (panel === "lab") {
+    buildDishSlides();
+    renderDishIndicator();
+  } else if (panel === "storage") {
+    if (currentStorageTab === "stock") renderStockTab();
+    else renderQuestTab();
+  } else if (panel === "shop") {
+    renderShopPanel();
+  }
+}
+
+// === 検体室: サブタブ ===
+function setupStorageTabs() {
+  // data-tab 属性を持つタブのみ対象（ショップタブと区別）
+  document.querySelectorAll("[data-tab]").forEach(tab => {
+    tab.addEventListener("click", () => {
+      const target = tab.dataset.tab;
+      currentStorageTab = target;
+
+      document.querySelectorAll("[data-tab]").forEach(t => {
+        t.classList.toggle("storage-tab--active", t.dataset.tab === target);
+      });
+
+      const stockEl = document.getElementById("storageStockContent");
+      const questEl = document.getElementById("storageQuestContent");
+      stockEl.style.display = target === "stock" ? "flex" : "none";
+      questEl.style.display = target === "quest" ? "flex" : "none";
+
+      if (target === "stock") renderStockTab();
+      else renderQuestTab();
+    });
+  });
+}
+
+function setupShopTabs() {
+  document.querySelectorAll("[data-shop-tab]").forEach(tab => {
+    tab.addEventListener("click", () => {
+      currentShopTab = tab.dataset.shopTab;
+      document.querySelectorAll("[data-shop-tab]").forEach(t => {
+        t.classList.toggle("storage-tab--active", t === tab);
+      });
+      renderShopPanel();
+    });
+  });
+}
+
+// === 検体室: 保管庫タブ ===
+function renderStockTab() {
+  const container = document.getElementById("storageStockContent");
+  const entries = Object.entries(state.stock).filter(([, count]) => count > 0);
+
+  if (entries.length === 0) {
+    container.innerHTML = `<div class="stock-empty">ストックが空です。<br>シャーレから採取しましょう。</div>`;
+    return;
+  }
+
+  container.innerHTML = entries.map(([id, count]) => {
+    const b = bacteriaMap[id];
+    if (!b) return "";
+    const env = b.environment || {};
+    const canSell = Math.max(0, count - 10) > 0;
+    return `
+      <div class="stock-card">
+        ${renderBacteriaMiniDish(b.color, "bacteria-mini-dish", id)}
+        <div class="stock-card-info">
+          <div class="stock-card-name-row">
+            <span class="stock-card-name">${b.name}</span>
+            <span class="stock-card-count">${formatNumber(Math.floor(count))} 個</span>
+          </div>
+          <div class="stock-card-stats">${renderStatLine(b)}</div>
+          <div class="stock-card-env">
+            最適
+            ${renderEnvBadge("ph", env.ph || "neutral")}
+            ${renderEnvBadge("temperature", env.temperature || "medium")}
+          </div>
+        </div>
+        <button class="stock-card-sell-btn" data-sell="${id}" ${canSell ? "" : "disabled"}>売却</button>
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll("[data-sell]").forEach(btn => {
+    btn.addEventListener("click", () => openSellModal(btn.dataset.sell));
+  });
+}
+
+// === 検体室: 依頼タブ ===
+function renderQuestTab() {
+  const container = document.getElementById("storageQuestContent");
+  const level = state.player.labLevel || 1;
+  const exp = state.player.exp || 0;
+  const currentLevelExp = getTotalExpForLevel(level);
+  const nextLevelExp = getExpToNextLevel(level);
+  const progress = exp - currentLevelExp;
+  const pct = nextLevelExp > 0 ? Math.min(100, (progress / nextLevelExp) * 100) : 100;
+
+  const quests = state.activeQuests || [];
+  const now = Date.now();
+
+  // 4スロット分描画
+  const slots = [];
+  for (let i = 0; i < QUEST_GRID_SLOTS; i++) {
+    const q = quests[i] || null;
+    if (q) {
+      const remaining = getQuestRemainingTime(q, now);
+      const minutes = Math.floor(remaining / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      const timeStr = `${minutes}:${String(seconds).padStart(2, "0")}`;
+      const stock = state.stock[q.bacteriaId] || 0;
+      const available = Math.max(0, stock - 10);
+      const canComplete = available >= q.requiredAmount;
+      const afterStock = Math.floor(stock - q.requiredAmount);
+      const diff = -q.requiredAmount;
+      const bColor = bacteriaMap[q.bacteriaId]?.color || "#fff";
+      slots.push(`
+        <div class="quest-card">
+          <div class="quest-card-top">
+            ${renderBacteriaMiniDish(bColor, "quest-card-dot", q.bacteriaId)}
+            <div class="quest-card-info">
+              <div class="quest-card-title">${q.bacteriaName}の納品</div>
+              <div class="quest-card-title"><span class="quest-card-amount">${formatNumber(q.requiredAmount)}</span><span class="quest-card-amount-unit">個</span></div>
+              <div class="quest-card-reward">報酬 ${formatNumber(q.reward)}EXP</div>
+              <div class="quest-card-timer">残り ${timeStr}</div>
+            </div>
+          </div>
+          <div class="quest-card-divider"></div>
+          <div class="quest-card-bottom">
+            <span class="quest-card-after">納品後 ${formatNumber(Math.max(0, afterStock))}(${diff})</span>
+            <button class="quest-card-deliver-btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
+          </div>
+        </div>
+      `);
+    } else {
+      // アクティブ依頼の最短残り時間を「次の依頼」として表示
+      const activeList = quests.filter(Boolean);
+      let emptyTimerStr = "--:--";
+      if (activeList.length > 0) {
+        const soonestMs = Math.min(...activeList.map(aq => getQuestRemainingTime(aq, now)));
+        const em = Math.floor(soonestMs / 60000);
+        const es = Math.floor((soonestMs % 60000) / 1000);
+        emptyTimerStr = `${em}:${String(es).padStart(2, "0")}`;
+      }
+      slots.push(`
+        <div class="quest-card quest-card--empty">
+          <div class="quest-card-empty">
+            <div class="quest-card-empty-label">依頼はありません</div>
+            <div class="quest-card-empty-timer">次の依頼 ${emptyTimerStr}</div>
+          </div>
+        </div>
+      `);
+    }
+  }
+
+  container.innerHTML = `
+    <div class="quest-lv-section">
+      <div class="quest-lv-row">
+        <span class="quest-lv-label">現在の LV</span>
+        <span class="quest-lv-value">${level}</span>
+      </div>
+      <div class="quest-lv-bar-wrap">
+        <div class="quest-lv-bar" style="width:${pct}%"></div>
+      </div>
+      <div class="quest-lv-next">次のレベルまで ${formatNumber(Math.max(0, nextLevelExp - progress))}</div>
+    </div>
+    <div class="quest-grid">
+      ${slots.join("")}
+    </div>
+  `;
+
+  container.querySelectorAll("[data-complete-quest]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const questId = btn.dataset.completeQuest;
+      const quest = state.activeQuests.find(q => q.id === questId);
+      if (!quest) return;
+      const result = completeQuest(state, quest);
+      if (result.success) {
+        saveGame(state);
+        updateHeader();
+        renderQuestTab();
+        if (result.levelsGained && result.levelsGained.length > 0) {
+          showLevelUpModal(result.levelsGained);
+        }
+      }
+    });
+  });
+}
+
+// === ショップ ===
+function renderShopPanel() {
+  const container = document.getElementById("shopContent");
+  let html = "";
+
+  if (currentShopTab === "upgrade") {
+    // --- アップグレードタブ: 設備強化 + シャーレ種類の解放 ---
+    const upgrades = getAllUpgradeInfo(state);
+    html += `<div class="shop-section-title">設備強化</div>`;
+    for (const u of upgrades) {
+      if (u.isMaxed) {
+        html += `
+          <div class="shop-card">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${u.name}</span>
+                <span class="shop-card-level">Lv ${u.currentLevel}</span>
+                <span class="shop-card-maxed">MAX</span>
+              </div>
+              <div class="shop-card-desc">${u.description}</div>
+            </div>
+          </div>`;
+      } else {
+        html += `
+          <div class="shop-card">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${u.name}</span>
+                <span class="shop-card-level">Lv ${u.currentLevel}</span>
+              </div>
+              <div class="shop-card-desc">${u.description}</div>
+            </div>
+            <div class="shop-card-right">
+              <span class="shop-card-price">${formatNumber(u.price)} G</span>
+              <button class="shop-card-buy-btn" data-upgrade="${u.id}" ${u.canBuy ? "" : "disabled"}>購入</button>
+            </div>
+          </div>`;
+      }
+    }
+
+    // シャーレ種類の解放
+    const unlocked = state.unlockedDishTypes || [];
+    let dishTypeSection = "";
+    for (const dt of dishTypeList) {
+      if (dt.goldCost <= 0) continue;
+      const isUnlocked = unlocked.includes(dt.id);
+      if (isUnlocked) {
+        dishTypeSection += `
+          <div class="shop-card">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${dt.name}</span>
+                <span class="shop-card-maxed">解放済み</span>
+              </div>
+              <div class="shop-card-desc">${dt.description}</div>
+            </div>
+          </div>`;
+      } else {
+        const canUnlock = state.player.money >= dt.goldCost;
+        dishTypeSection += `
+          <div class="shop-card">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${dt.name}</span>
+              </div>
+              <div class="shop-card-desc">${dt.description}</div>
+            </div>
+            <div class="shop-card-right">
+              <span class="shop-card-price">${formatNumber(dt.goldCost)} G</span>
+              <button class="shop-card-buy-btn" data-unlock-dish-type="${dt.id}" ${canUnlock ? "" : "disabled"}>解放</button>
+            </div>
+          </div>`;
+      }
+    }
+    if (dishTypeSection) {
+      html += `<div class="shop-section-title">シャーレ種類の解放</div>${dishTypeSection}`;
+    }
+
+  } else if (currentShopTab === "bacteria") {
+    // --- 菌タブ: 菌の購入 ---
+    const available = getAvailableBacteria(bacteriaList, state);
+    if (available.length === 0) {
+      html += `<div class="stock-empty">購入可能な菌はありません。</div>`;
+    } else {
+      html += `<div class="shop-section-title">菌の購入</div>`;
+      for (const b of available) {
+        const ratings = getBacteriaRatings(b);
+        html += `
+          <div class="shop-card">
+            ${renderBacteriaMiniDish(b.color, "bacteria-mini-dish", b.id)}
+            <div class="shop-card-info" style="margin-left:12px">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${b.name}</span>
+                <span class="shop-card-level">${b.rarity}</span>
+              </div>
+              <div class="shop-card-desc">10個体 | 増殖 ${ratings.growth} 適応 ${ratings.adaptability} 単価 ${ratings.productivity}</div>
+            </div>
+            <div class="shop-card-right">
+              <span class="shop-card-price">${formatNumber(b.price)} G</span>
+              <button class="shop-card-buy-btn" data-buy-bacteria="${b.id}" ${b.canBuy ? "" : "disabled"}>購入</button>
+            </div>
+          </div>`;
+      }
+    }
+
+  } else if (currentShopTab === "custom") {
+    // --- カスタマイズタブ: 背景色変更 ---
+    const ownedColors = getOwnedColors();
+    const activeColorId = getActiveColorId();
+    html += `<div class="shop-section-title">背景色変更</div>`;
+    for (const color of BG_COLORS) {
+      const isOwned = ownedColors.includes(color.id);
+      const isActive = activeColorId === color.id;
+      if (isOwned) {
+        html += `
+          <div class="shop-card">
+            <div class="color-swatch" style="background:${color.swatchColor}"></div>
+            <div class="shop-card-info" style="margin-left:12px">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${color.name}</span>
+                ${color.price === 0 ? `<span class="shop-card-level">デフォルト</span>` : ""}
+              </div>
+              <div class="shop-card-desc">${color.desc}</div>
+            </div>
+            <button class="shop-radio-btn ${isActive ? "shop-radio-btn--active" : ""}" data-set-color="${color.id}">
+              ${isActive ? "◉" : "○"}
+            </button>
+          </div>`;
+      } else {
+        const canBuy = state.player.money >= color.price;
+        html += `
+          <div class="shop-card">
+            <div class="color-swatch" style="background:${color.swatchColor}"></div>
+            <div class="shop-card-info" style="margin-left:12px">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${color.name}</span>
+              </div>
+              <div class="shop-card-desc">${color.desc}</div>
+            </div>
+            <div class="shop-card-right">
+              <span class="shop-card-price">${formatNumber(color.price)} G</span>
+              <button class="shop-card-buy-btn" data-buy-color="${color.id}" ${canBuy ? "" : "disabled"}>購入</button>
+            </div>
+          </div>`;
+      }
+    }
+  }
+
+  container.innerHTML = html;
+
+  // イベントバインド（表示中のタブに応じて適切なものだけ有効）
+  container.querySelectorAll("[data-upgrade]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const result = buyUpgrade(state, btn.dataset.upgrade);
+      if (result.success) {
+        saveGame(state);
+        updateHeader();
+        renderShopPanel();
+        buildDishSlides();
+        renderDishIndicator();
+      }
+    });
+  });
+
+  container.querySelectorAll("[data-unlock-dish-type]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const dtId = btn.dataset.unlockDishType;
+      const dt = dishTypeMap[dtId];
+      if (dt && unlockDishType(state, dt)) {
+        saveGame(state);
+        updateHeader();
+        renderShopPanel();
+      }
+    });
+  });
+
+  container.querySelectorAll("[data-buy-bacteria]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const b = bacteriaMap[btn.dataset.buyBacteria];
+      const result = buyBacteria(state, b);
+      if (result.success) {
+        saveGame(state);
+        updateHeader();
+        renderShopPanel();
+        if (currentPanel === "storage" && currentStorageTab === "stock") renderStockTab();
+      }
+    });
+  });
+
+  container.querySelectorAll("[data-buy-color]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const colorId = btn.dataset.buyColor;
+      const color = BG_COLORS.find(c => c.id === colorId);
+      if (!color || state.player.money < color.price) return;
+      state.player.money -= color.price;
+      const owned = getOwnedColors();
+      owned.push(colorId);
+      saveOwnedColors(owned);
+      saveGame(state);
+      updateHeader();
+      renderShopPanel();
+    });
+  });
+
+  container.querySelectorAll("[data-set-color]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const colorId = btn.dataset.setColor;
+      saveActiveColorId(colorId);
+      applyBgColor(colorId);
+      renderShopPanel();
+    });
+  });
+}
+
+// === シャーレスワイパー ===
 function buildDishSlides() {
   const track = document.getElementById("dishSwiperTrack");
   track.innerHTML = "";
@@ -246,17 +853,13 @@ function buildDishSlides() {
       slide.classList.add("locked");
       slide.innerHTML = `<span>🔒 ショップでシャーレを追加</span>`;
     }
-
     track.appendChild(slide);
   }
 
-  // 初期位置を設定
   updateSwiperPosition(false);
-  // 現在のスライドのrendererを起動
   setupRendererForSlide(selectedDishIndex);
 }
 
-/** 1枚のスライドの中身を描画 */
 function renderSlideContent(slide, index) {
   const dish = state.petriDishes[index];
   if (!dish) {
@@ -268,13 +871,18 @@ function renderSlideContent(slide, index) {
   const dishEnv = getDishEnv(dish);
   const isFixed = dt ? dt.isFixed : true;
   const typeName = dt ? dt.name : "不明";
+  const maxSlots = state.upgrades.petriDishSlots;
 
   if (!dish.bacteriaId) {
     slide.innerHTML = `
-      <div class="dish-canvas-wrapper">
-        <div class="dish-glass">
-          <canvas class="dish-canvas" data-dish="${index}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"></canvas>
+      <div class="dish-nav">
+        <button class="dish-nav-btn" data-nav="prev" ${index === 0 ? "disabled" : ""}>◀</button>
+        <div class="dish-canvas-wrapper">
+          <div class="dish-glass">
+            <canvas class="dish-canvas" data-dish="${index}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"></canvas>
+          </div>
         </div>
+        <button class="dish-nav-btn" data-nav="next" ${index >= maxSlots - 1 ? "disabled" : ""}>▶</button>
       </div>
       <div class="dish-empty">
         <div class="dish-type-label">${typeName}</div>
@@ -287,7 +895,7 @@ function renderSlideContent(slide, index) {
         <button class="btn" data-action="change-type" data-dish="${index}">タイプ変更</button>
       </div>
     `;
-
+    bindNavButtons(slide, index);
     slide.querySelector("[data-action='place']").addEventListener("click", () => {
       selectedDishIndex = index;
       openBacteriaModal();
@@ -299,43 +907,45 @@ function renderSlideContent(slide, index) {
     return;
   }
 
-  const bacteria = bacteriaMap[dish.bacteriaId];
+  const baseBacteria = bacteriaMap[dish.bacteriaId];
   const harvestLevel = state.upgrades.harvestAmount || 1;
   const harvestAmount = getHarvestAmountsTable()[Math.min(harvestLevel - 1, getHarvestAmountsTable().length - 1)];
-
   const autoOn = state.upgrades.autoHarvest >= 1 && (state.autoHarvestEnabled !== false);
   const autoOwned = state.upgrades.autoHarvest >= 1;
 
-  const envT = ENV_LABELS.temperature[dishEnv.temperature] || dishEnv.temperature;
-  const envP = ENV_LABELS.ph[dishEnv.ph] || dishEnv.ph;
-
+  const dishEnvPh = dishEnv.ph || "neutral";
+  const dishEnvTemp = dishEnv.temperature || "medium";
   const capacity = getPetriDishCapacity(state);
   const fillPct = Math.min(100, (dish.count / capacity) * 100);
-  const ratings = getBacteriaRatings(bacteria);
+  const ratings = getBacteriaRatings(baseBacteria);
+  const stockCount = state.stock[dish.bacteriaId] || 0;
 
-  // Figmaレイアウト: 菌名+ステータス → シャーレ → ドット → 環境+個体数 → ボタン
   slide.innerHTML = `
     <div class="dish-header-info">
-      <div class="dish-bacteria-name">${bacteria?.name || "不明"}</div>
-      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　単価 <span class="stat-val">${ratings.productivity}</span>　生命力 <span class="stat-val">${ratings.vitality}</span></div>
+      <div class="dish-bacteria-name">${baseBacteria?.name || "不明"}</div>
+      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　生命 <span class="stat-val">${ratings.vitality}</span>　単価 <span class="stat-val">${ratings.productivity}</span>　所持 <span class="stat-val">${formatNumber(Math.floor(stockCount))}</span></div>
     </div>
 
-    <div class="dish-canvas-wrapper">
-      <div class="dish-glass">
-        <canvas class="dish-canvas" data-dish="${index}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"></canvas>
+    <div class="dish-nav">
+      <button class="dish-nav-btn" data-nav="prev" ${index === 0 ? "disabled" : ""}>◀</button>
+      <div class="dish-canvas-wrapper">
+        <div class="dish-glass">
+          <canvas class="dish-canvas" data-dish="${index}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"></canvas>
+        </div>
       </div>
+      <button class="dish-nav-btn" data-nav="next" ${index >= maxSlots - 1 ? "disabled" : ""}>▶</button>
     </div>
 
     <div class="dish-status-area">
       <div class="dish-status-left">
         <div class="dish-env-label">現在の環境</div>
         <div class="dish-env-badges" data-env-badges-dish="${index}">
-          <span class="env-badge">${envP}</span>
-          <span class="env-badge">${envT}</span>
+          ${renderEnvBadge("ph", dishEnvPh)}
+          ${renderEnvBadge("temperature", dishEnvTemp)}
         </div>
       </div>
       <div class="dish-status-right">
-        <div class="dish-capacity" data-cap-dish="${index}">上限: ${formatNumber(capacity)}</div>
+        <div class="dish-capacity" data-cap-dish="${index}">シャーレ上限：${formatNumber(capacity)}</div>
         <div class="dish-count" data-count-dish="${index}">${formatNumber(Math.floor(dish.count))}<span class="dish-count-unit">個</span></div>
         <div class="dish-progress-bar"><div class="dish-progress-fill" data-progress-dish="${index}" style="width:${fillPct}%"></div></div>
         <div class="dish-count-sub">
@@ -371,12 +981,12 @@ function renderSlideContent(slide, index) {
     </div>
   `;
 
-  // フリーシャーレの環境設定スライダー
+  bindNavButtons(slide, index);
+
   if (!isFixed) {
     renderInlineEnvControls(slide.querySelector(`[data-env-dish="${index}"]`), dish);
   }
 
-  // 個体数と増殖速度を即時更新
   updateSlideInfo(index);
 
   slide.querySelector("[data-action='change']").addEventListener("click", () => {
@@ -384,41 +994,55 @@ function renderSlideContent(slide, index) {
     openBacteriaModal();
   });
 
-  // 自動回収トグルボタン
   const autoToggleBtn = slide.querySelector("[data-action='toggle-auto']");
   if (autoToggleBtn) {
     autoToggleBtn.addEventListener("click", () => {
       state.autoHarvestEnabled = !state.autoHarvestEnabled;
       const newOn = state.autoHarvestEnabled;
       autoToggleBtn.classList.toggle("active", newOn);
-      const pillIcon = autoToggleBtn.querySelector(".pill-icon-img");
       const pillText = autoToggleBtn.querySelector(".pill-text");
-      if (pillIcon) pillIcon.style.opacity = newOn ? "1" : "0.3";
       if (pillText) pillText.innerHTML = `${newOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/分</span>`;
       saveGame(state);
     });
   }
 
-  // 採取ボタン: タップ＆長押し
   const harvestBtn = slide.querySelector("[data-action='harvest']");
   if (harvestBtn) {
-    harvestBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      startLongPress(index, e);
+    harvestBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); startLongPress(index, e); });
+    harvestBtn.addEventListener("pointerup",   (e) => { endLongPress(index, e); });
+    harvestBtn.addEventListener("pointerleave", () => { cancelLongPress(); });
+    harvestBtn.addEventListener("pointercancel", () => { cancelLongPress(); });
+  }
+}
+
+/** 矢印ナビボタンにイベントをバインド */
+function bindNavButtons(slide, index) {
+  const prevBtn = slide.querySelector("[data-nav='prev']");
+  const nextBtn = slide.querySelector("[data-nav='next']");
+  const maxSlots = state.upgrades.petriDishSlots;
+
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      if (selectedDishIndex > 0) {
+        selectedDishIndex--;
+        updateSwiperPosition(true);
+        updateDishIndicator();
+        setupRendererForSlide(selectedDishIndex);
+      }
     });
-    harvestBtn.addEventListener("pointerup", (e) => {
-      endLongPress(index, e);
-    });
-    harvestBtn.addEventListener("pointerleave", () => {
-      cancelLongPress();
-    });
-    harvestBtn.addEventListener("pointercancel", () => {
-      cancelLongPress();
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      if (selectedDishIndex < maxSlots - 1) {
+        selectedDishIndex++;
+        updateSwiperPosition(true);
+        updateDishIndicator();
+        setupRendererForSlide(selectedDishIndex);
+      }
     });
   }
 }
 
-/** 特定のスライドだけ再構築 */
 function rebuildSlide(index) {
   const track = document.getElementById("dishSwiperTrack");
   const slide = track.children[index];
@@ -439,12 +1063,10 @@ function rebuildSlide(index) {
   }
 }
 
-/** 現在のスライドの表示情報を更新 */
 function updateCurrentSlide() {
   updateSlideInfo(selectedDishIndex);
 }
 
-/** 特定スライドの個体数・増殖速度・プログレスバーを更新 */
 function updateSlideInfo(index) {
   const dish = state.petriDishes[index];
   if (!dish || !dish.bacteriaId) return;
@@ -453,20 +1075,19 @@ function updateSlideInfo(index) {
   if (!baseBacteria) return;
 
   const bacteria = getBoostedBacteria(baseBacteria, state);
-
-  const countEl = document.querySelector(`[data-count-dish="${index}"]`);
-  const rateEl = document.querySelector(`[data-rate-dish="${index}"]`);
-  const progressEl = document.querySelector(`[data-progress-dish="${index}"]`);
-
   const dishEnv = getDishEnv(dish);
   const envBonus = getEnvironmentBonus(state);
   const mediumMultiplier = getMediumQualityMultiplier(state);
   const capacity = getPetriDishCapacity(state);
 
+  const countEl = document.querySelector(`[data-count-dish="${index}"]`);
+  const rateEl = document.querySelector(`[data-rate-dish="${index}"]`);
+  const progressEl = document.querySelector(`[data-progress-dish="${index}"]`);
+  const effEl = document.querySelector(`[data-eff-dish="${index}"]`);
+
   if (countEl) {
     countEl.innerHTML = `${formatNumber(Math.floor(dish.count))}<span class="dish-count-unit">個</span>`;
   }
-
   if (progressEl) {
     const fillPct = Math.min(100, (dish.count / capacity) * 100);
     progressEl.style.width = `${fillPct}%`;
@@ -480,17 +1101,13 @@ function updateSlideInfo(index) {
     const sign = netGps >= 0 ? "+" : "";
     rateEl.textContent = `${sign}${formatGrowthRate(netGps)}/秒`;
   }
-
-  const effEl = document.querySelector(`[data-eff-dish="${index}"]`);
   if (effEl) {
     const efficiency = calcGrowthEfficiency(bacteria, dishEnv, envBonus, mediumMultiplier, dish.count, capacity);
     const pct = Math.round(efficiency * 100);
-    effEl.textContent = `増殖効率 ${pct}%`;
+    effEl.innerHTML = `増殖効率<strong>${pct}%</strong>`;
   }
-
 }
 
-/** スワイパーの位置を更新 */
 function updateSwiperPosition(animate = true) {
   const track = document.getElementById("dishSwiperTrack");
   if (!track) return;
@@ -505,12 +1122,8 @@ function updateSwiperPosition(animate = true) {
   }
 }
 
-/** 指定スライドのCanvasにrendererをセット */
 function setupRendererForSlide(index) {
-  if (renderer) {
-    renderer.stop();
-    renderer = null;
-  }
+  if (renderer) { renderer.stop(); renderer = null; }
 
   const canvas = document.querySelector(`.dish-canvas[data-dish="${index}"]`);
   if (!canvas) return;
@@ -524,14 +1137,11 @@ function setupRendererForSlide(index) {
   renderer.start();
 }
 
-/** インジケータードットを描画 */
 function renderDishIndicator() {
   const container = document.getElementById("dishIndicator");
   if (!container) return;
-
   const maxSlots = state.upgrades.petriDishSlots;
   container.innerHTML = "";
-
   for (let i = 0; i < MAX_DISH_SLIDES; i++) {
     const dot = document.createElement("div");
     dot.className = "dish-dot";
@@ -541,10 +1151,8 @@ function renderDishIndicator() {
   }
 }
 
-/** インジケーターのactive状態だけ更新 */
 function updateDishIndicator() {
-  const dots = document.querySelectorAll(".dish-dot");
-  dots.forEach((dot, i) => {
+  document.querySelectorAll(".dish-dot").forEach((dot, i) => {
     dot.classList.toggle("active", i === selectedDishIndex);
   });
 }
@@ -557,43 +1165,33 @@ function setupSwipe() {
   swiper.addEventListener("touchstart", onSwipeStart, { passive: true });
   swiper.addEventListener("touchmove", onSwipeMove, { passive: false });
   swiper.addEventListener("touchend", onSwipeEnd);
-
   swiper.addEventListener("mousedown", onSwipeStart);
   swiper.addEventListener("mousemove", onSwipeMove);
   swiper.addEventListener("mouseup", onSwipeEnd);
   swiper.addEventListener("mouseleave", onSwipeEnd);
 }
 
-function getSwipeX(e) {
-  return e.touches ? e.touches[0].clientX : e.clientX;
-}
-
-function getSwipeY(e) {
-  return e.touches ? e.touches[0].clientY : e.clientY;
-}
+function getSwipeX(e) { return e.touches ? e.touches[0].clientX : e.clientX; }
+function getSwipeY(e) { return e.touches ? e.touches[0].clientY : e.clientY; }
 
 function onSwipeStart(e) {
   const target = e.target;
   if (target.classList.contains("env-slider") || target.closest(".env-slider-wrap")) return;
-  // 採取ボタンやその他のボタン操作時はスワイプを開始しない
   if (target.closest("[data-action='harvest']") || target.closest(".btn--pill") || target.closest("button")) return;
 
   const x = getSwipeX(e);
-  const y = e.touches ? e.touches[0].clientY : e.clientY;
+  const y = getSwipeY(e);
   swipeStartX = x;
-  swipeCurrentX = x;
   isSwiping = true;
   tapStartX = x;
   tapStartY = y;
   hasMoved = false;
 
-  const track = document.getElementById("dishSwiperTrack");
-  track.classList.add("dragging");
+  document.getElementById("dishSwiperTrack").classList.add("dragging");
 }
 
 function onSwipeMove(e) {
   if (!isSwiping) return;
-
   const x = getSwipeX(e);
   const deltaX = x - swipeStartX;
 
@@ -602,9 +1200,7 @@ function onSwipeMove(e) {
     cancelLongPress();
   }
 
-  if (Math.abs(deltaX) > 10 && e.cancelable) {
-    e.preventDefault();
-  }
+  if (Math.abs(deltaX) > 10 && e.cancelable) e.preventDefault();
 
   const track = document.getElementById("dishSwiperTrack");
   const baseOffset = -(selectedDishIndex * 100);
@@ -626,28 +1222,20 @@ function onSwipeEnd(e) {
   const prevIndex = selectedDishIndex;
 
   if (Math.abs(totalDelta) > SWIPE_THRESHOLD) {
-    if (totalDelta < 0 && selectedDishIndex < maxSlots - 1) {
-      selectedDishIndex++;
-    } else if (totalDelta > 0 && selectedDishIndex > 0) {
-      selectedDishIndex--;
-    }
+    if (totalDelta < 0 && selectedDishIndex < maxSlots - 1) selectedDishIndex++;
+    else if (totalDelta > 0 && selectedDishIndex > 0) selectedDishIndex--;
   }
 
   updateSwiperPosition(true);
   updateDishIndicator();
 
-  // rendererの再構築はスライドが実際に切り替わった時のみ（タップでのリフレッシュ防止）
   if (prevIndex !== selectedDishIndex) {
     setupRendererForSlide(selectedDishIndex);
   }
-
-  // スワイプ完了後にフラグをリセット（次の採取ボタン操作を阻害しないため）
   hasMoved = false;
 }
 
-// === タップ・長押し採取 ===
-
-/** タップ1回あたりの採取量を計算 */
+// === 長押し採取 ===
 function calcTapHarvestAmount(dish) {
   const harvestLevel = state.upgrades.harvestAmount || 1;
   const idx = Math.min(harvestLevel - 1, getHarvestAmountsTable().length - 1);
@@ -655,27 +1243,21 @@ function calcTapHarvestAmount(dish) {
   return Math.min(amount, Math.floor(dish.count));
 }
 
-/** タップ採取を実行 */
 function handleTapHarvest(index, event) {
   const dish = state.petriDishes[index];
   if (!dish || !dish.bacteriaId || dish.count <= 1) return;
-
   const tapAmount = calcTapHarvestAmount(dish);
   const harvested = harvest(state, dish, tapAmount);
   if (harvested > 0) {
     saveGame(state);
     updateSlideInfo(index);
     showHarvestPopup(event, harvested);
-
   }
 }
 
-/** 長押し開始 */
 function startLongPress(index, event) {
   cancelLongPress();
   longPressCount = 0;
-
-  // 一定時間後に長押しモード開始（スワイプ中ならキャンセル）
   longPressTimer = setTimeout(() => {
     longPressTimer = null;
     if (hasMoved) return;
@@ -684,81 +1266,54 @@ function startLongPress(index, event) {
   }, LONG_PRESS_DELAY);
 }
 
-/** 長押し中の連続採取 */
 function scheduleLongPressRepeat(index, event) {
-  const stage = Math.min(
-    Math.floor(longPressCount / LONG_PRESS_ACCEL_EVERY),
-    LONG_PRESS_INTERVALS.length - 1
-  );
-  const interval = LONG_PRESS_INTERVALS[stage];
-
+  const stage = Math.min(Math.floor(longPressCount / LONG_PRESS_ACCEL_EVERY), LONG_PRESS_INTERVALS.length - 1);
   longPressInterval = setTimeout(() => {
     doLongPressHarvest(index, event);
     scheduleLongPressRepeat(index, event);
-  }, interval);
+  }, LONG_PRESS_INTERVALS[stage]);
 }
 
-/** 長押し中の1回採取 */
 function doLongPressHarvest(index, event) {
   const dish = state.petriDishes[index];
-  if (!dish || !dish.bacteriaId || dish.count <= 1) {
-    cancelLongPress();
-    return;
-  }
+  if (!dish || !dish.bacteriaId || dish.count <= 1) { cancelLongPress(); return; }
   longPressCount++;
   const tapAmount = calcTapHarvestAmount(dish);
   const harvested = harvest(state, dish, tapAmount);
   if (harvested > 0) {
     updateSlideInfo(index);
     showHarvestPopup(event, harvested);
-
   }
 }
 
-/** 長押し終了（指を離した） */
 function endLongPress(index, event) {
   const wasLongPress = longPressTimer === null && longPressCount > 0;
   cancelLongPress();
-
-  // 長押しでなければタップ採取
-  if (!wasLongPress && !hasMoved) {
-    handleTapHarvest(index, event);
-  }
-
-  // 長押し終了時にまとめてセーブ
-  if (wasLongPress) {
-    saveGame(state);
-  }
+  if (!wasLongPress && !hasMoved) handleTapHarvest(index, event);
+  if (wasLongPress) saveGame(state);
 }
 
-/** 長押しキャンセル */
 function cancelLongPress() {
   if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
   if (longPressInterval) { clearTimeout(longPressInterval); longPressInterval = null; }
   longPressCount = 0;
 }
 
-/** 採取エフェクト（数値ポップアップ） */
 function showHarvestPopup(event, amount) {
-  // ボタンから親のslide内のcanvas-wrapperを探す
   const slide = event.target.closest(".dish-slide");
   const wrapper = slide ? slide.querySelector(".dish-canvas-wrapper") : null;
   if (!wrapper) return;
-
   const popup = document.createElement("div");
   popup.className = "harvest-popup";
   popup.textContent = `+${formatNumber(amount)}`;
-
-  // wrapperの中央上部に表示
   const rect = wrapper.getBoundingClientRect();
   popup.style.left = `${rect.width / 2}px`;
   popup.style.top = `${rect.height * 0.3}px`;
-
   wrapper.appendChild(popup);
   popup.addEventListener("animationend", () => popup.remove());
 }
 
-// === 環境設定スライダーコントロール（フリーシャーレ用） ===
+// === フリーシャーレの環境設定スライダー ===
 function renderInlineEnvControls(container, dish) {
   if (!container) return;
 
@@ -772,9 +1327,7 @@ function renderInlineEnvControls(container, dish) {
       <div class="env-slider-wrap">
         <input type="range" class="env-slider" data-env-type="temperature" min="0" max="2" step="1" value="${tempIndex >= 0 ? tempIndex : 1}">
         <div class="env-slider-labels">
-          ${TEMP_VALUES.map((t, i) => `
-            <span class="env-slider-label ${i === tempIndex ? "active" : ""}" data-temp-label="${i}">${ENV_LABELS.temperature[t]}</span>
-          `).join("")}
+          ${TEMP_VALUES.map((t, i) => `<span class="env-slider-label ${i === tempIndex ? "active" : ""}" data-temp-label="${i}">${ENV_LABELS.temperature[t]}</span>`).join("")}
         </div>
       </div>
     </div>
@@ -783,9 +1336,7 @@ function renderInlineEnvControls(container, dish) {
       <div class="env-slider-wrap">
         <input type="range" class="env-slider" data-env-type="ph" min="0" max="2" step="1" value="${phIndex >= 0 ? phIndex : 1}">
         <div class="env-slider-labels">
-          ${PH_VALUES.map((p, i) => `
-            <span class="env-slider-label ${i === phIndex ? "active" : ""}" data-ph-label="${i}">${ENV_LABELS.ph[p]}</span>
-          `).join("")}
+          ${PH_VALUES.map((p, i) => `<span class="env-slider-label ${i === phIndex ? "active" : ""}" data-ph-label="${i}">${ENV_LABELS.ph[p]}</span>`).join("")}
         </div>
       </div>
     </div>
@@ -793,308 +1344,183 @@ function renderInlineEnvControls(container, dish) {
 
   const dishIndex = parseInt(container.dataset.envDish);
 
-  const tempSlider = container.querySelector('[data-env-type="temperature"]');
-  tempSlider.addEventListener("input", () => {
-    const val = parseInt(tempSlider.value);
+  container.querySelector('[data-env-type="temperature"]').addEventListener("input", (e) => {
+    const val = parseInt(e.target.value);
     setEnvironment(dish, { temperature: TEMP_VALUES[val] });
     saveGame(state);
-    container.querySelectorAll("[data-temp-label]").forEach((lbl, i) => {
-      lbl.classList.toggle("active", i === val);
-    });
+    container.querySelectorAll("[data-temp-label]").forEach((lbl, i) => lbl.classList.toggle("active", i === val));
     updateSlideInfo(dishIndex);
   });
 
-  const phSlider = container.querySelector('[data-env-type="ph"]');
-  phSlider.addEventListener("input", () => {
-    const val = parseInt(phSlider.value);
+  container.querySelector('[data-env-type="ph"]').addEventListener("input", (e) => {
+    const val = parseInt(e.target.value);
     setEnvironment(dish, { ph: PH_VALUES[val] });
     saveGame(state);
-    container.querySelectorAll("[data-ph-label]").forEach((lbl, i) => {
-      lbl.classList.toggle("active", i === val);
-    });
+    container.querySelectorAll("[data-ph-label]").forEach((lbl, i) => lbl.classList.toggle("active", i === val));
     updateSlideInfo(dishIndex);
   });
 }
 
-// === ストックパネル ===
-function renderStockPanel() {
-  const list = document.getElementById("stockList");
-  const entries = Object.entries(state.stock).filter(([, count]) => count > 0);
+// === モーダル: 売却（スライダー） ===
+function setupActionModals() {
+  // 売却モーダル
+  const sellSlider = document.getElementById("sellModalSlider");
+  const sellCount = document.getElementById("sellModalCount");
+  const sellTotal = document.getElementById("sellModalTotal");
 
-  if (entries.length === 0) {
-    list.innerHTML = `<li class="stock-empty">ストックが空です。シャーレから採取しましょう。</li>`;
-    return;
-  }
-
-  list.innerHTML = entries.map(([id, count]) => {
-    const b = bacteriaMap[id];
-    if (!b) return "";
-    const reserve = Math.min(count, 10);
-    const deliverable = Math.max(0, count - 10);
-    const income = calcDeliveryIncome(b, deliverable);
-    const canDeliver = deliverable > 0;
-    return `
-      <li class="stock-item">
-        <div class="stock-item-info">
-          <span class="stock-item-color" style="background:${b.color}"></span>
-          <div class="stock-item-detail">
-            <span class="stock-item-name">${b.name}</span>
-            ${renderBacteriaStats(b)}
-            <span class="stock-item-breakdown">保持 ${formatNumber(reserve)} / 納品可能 ${formatNumber(deliverable)}</span>
-          </div>
-        </div>
-        <button class="btn stock-item-btn" data-deliver="${id}" ${canDeliver ? "" : "disabled"}>
-          ${canDeliver ? `納品 → ${formatNumber(income)}G` : "保持のみ"}
-        </button>
-      </li>
-    `;
-  }).join("");
-
-  list.querySelectorAll("[data-deliver]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.deliver;
-      const b = bacteriaMap[id];
-      const result = deliver(state, id, b);
-      if (result.success) {
-        saveGame(state);
-        updateMoney();
-        renderStockPanel();
-        renderShopPanel();
-      }
-    });
+  sellSlider.addEventListener("input", () => {
+    if (!sellModalBacteriaId) return;
+    const b = bacteriaMap[sellModalBacteriaId];
+    const amount = parseInt(sellSlider.value);
+    sellCount.textContent = formatNumber(amount);
+    sellTotal.textContent = `${formatNumber(calcDeliveryIncome(b, amount))} G`;
   });
-}
 
-// === 依頼パネル ===
-function renderQuestPanel() {
-  const container = document.getElementById("questContent");
-  if (!container) return;
-
-  const quests = state.activeQuests || [];
-  const now = Date.now();
-
-  if (quests.length === 0) {
-    container.innerHTML = `<div class="stock-empty">現在依頼はありません。しばらくお待ちください。</div>`;
-    return;
-  }
-
-  container.innerHTML = quests.map(q => {
-    const remaining = getQuestRemainingTime(q, now);
-    const minutes = Math.floor(remaining / 60000);
-    const seconds = Math.floor((remaining % 60000) / 1000);
-    const timeStr = `${minutes}:${String(seconds).padStart(2, "0")}`;
-
-    const stock = state.stock[q.bacteriaId] || 0;
-    const available = Math.max(0, stock - 10);
-    const canComplete = available >= q.requiredAmount;
-
-    return `
-      <div class="quest-item">
-        <div class="quest-info">
-          <div class="quest-title">${q.bacteriaName} を ${formatNumber(q.requiredAmount)} 個体納品</div>
-          <div class="quest-timer">残り ${timeStr}</div>
-          <div class="quest-stock">ストック: ${formatNumber(stock)} (納品可能: ${formatNumber(available)})</div>
-        </div>
-        <div class="quest-right">
-          <div class="quest-reward">${q.reward} EXP</div>
-          <button class="btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  container.querySelectorAll("[data-complete-quest]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const questId = btn.dataset.completeQuest;
-      const quest = state.activeQuests.find(q => q.id === questId);
-      if (!quest) return;
-
-      const result = completeQuest(state, quest);
-      if (result.success) {
-        saveGame(state);
-        updateMoney();
-        renderQuestPanel();
-        if (result.levelsGained && result.levelsGained.length > 0) {
-          showLevelUpModal(result.levelsGained);
-        }
-      }
-    });
-  });
-}
-
-// === ショップパネル ===
-function renderShopPanel() {
-  const container = document.getElementById("shopContent");
-
-  // 設備強化
-  const upgrades = getAllUpgradeInfo(state);
-  let upgradeHtml = `<div class="shop-section"><div class="shop-section-title">設備強化</div>`;
-  for (const u of upgrades) {
-    if (u.isMaxed) {
-      upgradeHtml += `
-        <div class="shop-item">
-          <div class="shop-item-info">
-            <div class="shop-item-name">${u.name} <span class="shop-item-maxed">Lv${u.currentLevel} MAX</span></div>
-            <div class="shop-item-desc">${u.description}</div>
-          </div>
-        </div>`;
-    } else {
-      upgradeHtml += `
-        <div class="shop-item">
-          <div class="shop-item-info">
-            <div class="shop-item-name">${u.name} <span style="color:var(--text-muted);font-size:0.75rem">Lv${u.currentLevel}</span></div>
-            <div class="shop-item-desc">${u.description}</div>
-          </div>
-          <span class="shop-item-price">${formatNumber(u.price)}G</span>
-          <button class="btn" data-upgrade="${u.id}" ${u.canBuy ? "" : "disabled"}>購入</button>
-        </div>`;
+  document.getElementById("sellModalConfirm").addEventListener("click", () => {
+    if (!sellModalBacteriaId) return;
+    const b = bacteriaMap[sellModalBacteriaId];
+    const amount = parseInt(sellSlider.value);
+    if (amount <= 0) { closeSellModal(); return; }
+    const result = deliver(state, sellModalBacteriaId, b, amount);
+    if (result.success) {
+      saveGame(state);
+      updateHeader();
+      if (currentPanel === "storage") renderStockTab();
     }
-  }
-  upgradeHtml += `</div>`;
+    closeSellModal();
+  });
 
-  // シャーレ種類の解放（ゴールド）
-  const unlocked = state.unlockedDishTypes || [];
-  let dishTypeHtml = `<div class="shop-section"><div class="shop-section-title">シャーレ種類の解放</div>`;
-  let hasUnlockable = false;
-  for (const dt of dishTypeList) {
-    if (dt.goldCost <= 0) continue; // 初期解放はスキップ
-    const isUnlocked = unlocked.includes(dt.id);
-    if (isUnlocked) {
-      dishTypeHtml += `
-        <div class="shop-item">
-          <div class="shop-item-info">
-            <div class="shop-item-name">${dt.name} <span class="shop-item-maxed">解放済み</span></div>
-            <div class="shop-item-desc">${dt.description}</div>
-          </div>
-        </div>`;
-    } else {
-      hasUnlockable = true;
-      const canUnlock = state.player.money >= dt.goldCost;
-      dishTypeHtml += `
-        <div class="shop-item">
-          <div class="shop-item-info">
-            <div class="shop-item-name">${dt.name}</div>
-            <div class="shop-item-desc">${dt.description}</div>
-          </div>
-          <span class="shop-item-price">${formatNumber(dt.goldCost)}G</span>
-          <button class="btn" data-unlock-dish-type="${dt.id}" ${canUnlock ? "" : "disabled"}>解放</button>
-        </div>`;
+  document.getElementById("sellModalCancel").addEventListener("click", closeSellModal);
+  document.getElementById("sellModal").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeSellModal();
+  });
+
+  // 配置モーダル
+  const placeSlider = document.getElementById("placeModalSlider");
+  const placeCount = document.getElementById("placeModalCount");
+
+  placeSlider.addEventListener("input", () => {
+    placeCount.textContent = formatNumber(parseInt(placeSlider.value));
+  });
+
+  document.getElementById("placeModalConfirm").addEventListener("click", () => {
+    if (!placeModalBacteriaId) return;
+    const dish = state.petriDishes[selectedDishIndex];
+    if (!dish) { closePlaceModal(); return; }
+
+    const amount = parseInt(placeSlider.value);
+    if (amount <= 0) { closePlaceModal(); return; }
+
+    // 既存の菌を回収してからクリア
+    if (dish.bacteriaId) {
+      harvest(state, dish);
+      clearDish(dish);
     }
-  }
-  if (!hasUnlockable && unlocked.length >= dishTypeList.length) {
-    dishTypeHtml += `<div class="stock-empty">全てのシャーレタイプを解放済みです</div>`;
-  }
-  dishTypeHtml += `</div>`;
 
-  // 菌の購入
-  const available = getAvailableBacteria(bacteriaList, state);
-  let bacHtml = `<div class="shop-section"><div class="shop-section-title">菌の購入</div>`;
-  if (available.length === 0) {
-    bacHtml += `<div class="stock-empty">購入可能な菌はありません</div>`;
-  } else {
-    for (const b of available) {
-      bacHtml += `
-        <div class="shop-item">
-          <div class="shop-item-info">
-            <div class="shop-item-name">
-              <span class="stock-item-color" style="background:${b.color};display:inline-block;vertical-align:middle;margin-right:6px"></span>
-              ${b.name}
-            </div>
-            <div class="shop-item-desc">${b.size}サイズ・${b.rarity} — 10個体</div>
-            ${renderBacteriaStats(b)}
-          </div>
-          <span class="shop-item-price">${formatNumber(b.price)}G</span>
-          <button class="btn" data-buy-bacteria="${b.id}" ${b.canBuy ? "" : "disabled"}>購入</button>
-        </div>`;
-    }
-  }
-  bacHtml += `</div>`;
+    const stockCount = state.stock[placeModalBacteriaId] || 0;
+    const placeAmount = Math.min(amount, stockCount);
+    if (placeAmount <= 0) { closePlaceModal(); return; }
 
-  container.innerHTML = upgradeHtml + dishTypeHtml + bacHtml;
+    state.stock[placeModalBacteriaId] -= placeAmount;
+    if (state.stock[placeModalBacteriaId] <= 0) delete state.stock[placeModalBacteriaId];
 
-  // イベントバインド: 設備強化
-  container.querySelectorAll("[data-upgrade]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const result = buyUpgrade(state, btn.dataset.upgrade);
-      if (result.success) {
-        saveGame(state);
-        updateMoney();
-        renderShopPanel();
-        buildDishSlides();
-        renderDishIndicator();
-      }
-    });
+    dish.bacteriaId = placeModalBacteriaId;
+    dish.count = placeAmount;
+    dish.lastUpdated = Date.now();
+
+    saveGame(state);
+    closePlaceModal();
+    rebuildSlide(selectedDishIndex);
   });
 
-  // イベントバインド: シャーレタイプ解放
-  container.querySelectorAll("[data-unlock-dish-type]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const dtId = btn.dataset.unlockDishType;
-      const dt = dishTypeMap[dtId];
-      if (dt && unlockDishType(state, dt)) {
-        saveGame(state);
-        updateMoney();
-        renderShopPanel();
-      }
-    });
-  });
-
-  // イベントバインド: 菌の購入
-  container.querySelectorAll("[data-buy-bacteria]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const b = bacteriaMap[btn.dataset.buyBacteria];
-      const result = buyBacteria(state, b);
-      if (result.success) {
-        saveGame(state);
-        updateMoney();
-        renderShopPanel();
-        renderStockPanel();
-      }
-    });
+  document.getElementById("placeModalCancel").addEventListener("click", closePlaceModal);
+  document.getElementById("placeModal").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closePlaceModal();
   });
 }
 
-// === 下部ナビゲーション ===
-function renderBottomNav() {
-  document.querySelectorAll(".bottom-nav-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      switchPanel(btn.dataset.panel);
-    });
-  });
+function openSellModal(bacteriaId) {
+  const b = bacteriaMap[bacteriaId];
+  const stock = state.stock[bacteriaId] || 0;
+  const maxSell = Math.max(0, Math.floor(stock) - 10);
+  if (maxSell <= 0) return;
+
+  sellModalBacteriaId = bacteriaId;
+
+  const unitPrice = Math.floor(calcUnitPrice(b));
+  document.getElementById("sellModalBacteriaInfo").innerHTML = `
+    ${renderBacteriaMiniDish(b.color, "modal-bacteria-dot", bacteriaId)}
+    <span class="modal-bacteria-name">${b.name}</span>
+    <span class="modal-bacteria-stock">所持 <strong>${formatNumber(Math.floor(stock))}</strong> 個</span>
+  `;
+  document.getElementById("sellModalUnitPrice").textContent = `単価 ${unitPrice}G`;
+
+  const slider = document.getElementById("sellModalSlider");
+  slider.min = 0;
+  slider.max = maxSell;
+  slider.value = 0;
+
+  document.getElementById("sellModalCount").textContent = "0";
+  document.getElementById("sellModalTotal").textContent = "0 G";
+
+  document.getElementById("sellModal").classList.add("visible");
+  document.body.style.overflow = "hidden";
 }
 
-function switchPanel(panel) {
-  currentPanel = panel;
-
-  document.querySelectorAll(".bottom-nav-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.panel === panel);
-  });
-
-  document.getElementById("dishSwiper").style.display = panel === "dish" ? "" : "none";
-  document.getElementById("dishIndicator").style.display = panel === "dish" ? "" : "none";
-  document.getElementById("stockPanel").classList.toggle("visible", panel === "stock");
-  document.getElementById("questPanel").classList.toggle("visible", panel === "quest");
-  document.getElementById("shopPanel").classList.toggle("visible", panel === "shop");
-
-  if (panel === "dish") {
-    buildDishSlides();
-    renderDishIndicator();
-  } else if (panel === "stock") {
-    renderStockPanel();
-  } else if (panel === "quest") {
-    renderQuestPanel();
-  } else if (panel === "shop") {
-    renderShopPanel();
-  }
+function closeSellModal() {
+  document.getElementById("sellModal").classList.remove("visible");
+  document.body.style.overflow = "";
+  sellModalBacteriaId = null;
 }
 
-// === モーダル: 菌を選択 ===
+function openPlaceModal(bacteriaId) {
+  const b = bacteriaMap[bacteriaId];
+  const stock = state.stock[bacteriaId] || 0;
+  const maxPlace = Math.floor(stock);
+  if (maxPlace <= 0) return;
+
+  placeModalBacteriaId = bacteriaId;
+
+  document.getElementById("placeModalBacteriaInfo").innerHTML = `
+    ${renderBacteriaMiniDish(b.color, "modal-bacteria-dot", bacteriaId)}
+    <span class="modal-bacteria-name">${b.name}</span>
+    <span class="modal-bacteria-stock">所持 <strong>${formatNumber(maxPlace)}</strong> 個</span>
+  `;
+
+  const capacity = getPetriDishCapacity(state);
+  const slider = document.getElementById("placeModalSlider");
+  slider.min = 1;
+  slider.max = Math.min(maxPlace, capacity);
+  slider.value = Math.min(10, maxPlace, capacity);
+
+  document.getElementById("placeModalCount").textContent = formatNumber(parseInt(slider.value));
+  const capEl = document.getElementById("placeModalCapacity");
+  if (capEl) capEl.textContent = `容量 ${formatNumber(capacity)}`;
+
+  document.getElementById("placeModal").classList.add("visible");
+  document.body.style.overflow = "hidden";
+}
+
+function closePlaceModal() {
+  document.getElementById("placeModal").classList.remove("visible");
+  document.body.style.overflow = "";
+  placeModalBacteriaId = null;
+}
+
+// === モーダル: 菌を選択（入れ替え→配置モーダルへ） ===
 function openBacteriaModal() {
   const dish = state.petriDishes[selectedDishIndex];
   if (!dish) return;
 
   const overlay = document.getElementById("bacteriaModal");
   const list = document.getElementById("bacteriaModalList");
+  const titleEl = document.getElementById("bacteriaModalTitle");
+  const subtitleEl = document.getElementById("bacteriaModalSubtitle");
+  if (titleEl) titleEl.textContent = "菌を選択";
+  if (subtitleEl) {
+    subtitleEl.textContent = "現在のシャーレの菌は全て検体室に送られます";
+    subtitleEl.style.display = "";
+  }
 
   const available = Object.entries(state.stock)
     .filter(([, count]) => count > 0)
@@ -1104,16 +1530,32 @@ function openBacteriaModal() {
   if (available.length === 0) {
     list.innerHTML = `<div class="stock-empty">配置可能な菌がストックにありません。<br>ショップで購入しましょう。</div>`;
   } else {
-    list.innerHTML = available.map(b => `
-      <div class="modal-option" data-place="${b.id}" style="cursor:pointer">
-        <span class="modal-option-color" style="background:${b.color}"></span>
+    const ratings_map = {};
+    list.innerHTML = available.map(b => {
+      const ratings = getBacteriaRatings(b);
+      return `
+        <div class="modal-option" data-place="${b.id}" style="cursor:pointer">
+          <span class="modal-option-color" style="background:${b.color}"></span>
+          <div>
+            <div class="modal-option-text">${b.name}</div>
+            <div class="modal-option-sub">ストック: ${formatNumber(Math.floor(b.stockCount))}個体</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // 菌が入っているシャーレには「空にする」オプションを追加
+  if (dish.bacteriaId) {
+    list.innerHTML += `
+      <div class="modal-divider" style="margin:4px 0"></div>
+      <div class="modal-option modal-option--clear" data-clear-dish style="cursor:pointer">
         <div>
-          <div class="modal-option-text">${b.name}</div>
-          <div class="modal-option-sub">${b.size}サイズ | ストック: ${formatNumber(b.stockCount)}個体</div>
-          ${renderBacteriaStats(b)}
+          <div class="modal-option-text">シャーレを空にする</div>
+          <div class="modal-option-sub">現在の菌は全て検体室に移されます</div>
         </div>
       </div>
-    `).join("");
+    `;
   }
 
   overlay.classList.add("visible");
@@ -1121,28 +1563,21 @@ function openBacteriaModal() {
   list.querySelectorAll("[data-place]").forEach(opt => {
     opt.addEventListener("click", () => {
       const id = opt.dataset.place;
+      overlay.classList.remove("visible");
+      openPlaceModal(id);
+    });
+  });
 
-      if (dish.bacteriaId) {
-        harvest(state, dish);
-        clearDish(dish);
-      }
-
-      const stockCount = state.stock[id] || 0;
-      const placeCount = Math.min(stockCount, 10);
-      if (placeCount <= 0) return;
-
-      state.stock[id] -= placeCount;
-      if (state.stock[id] <= 0) delete state.stock[id];
-
-      dish.bacteriaId = id;
-      dish.count = placeCount;
-      dish.lastUpdated = Date.now();
-
+  const clearBtn = list.querySelector("[data-clear-dish]");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      harvest(state, dish);
+      clearDish(dish);
       saveGame(state);
       overlay.classList.remove("visible");
       rebuildSlide(selectedDishIndex);
     });
-  });
+  }
 
   document.getElementById("bacteriaModalClose").onclick = () => overlay.classList.remove("visible");
   overlay.addEventListener("click", (e) => {
@@ -1157,8 +1592,10 @@ function openDishTypeModal() {
 
   const overlay = document.getElementById("bacteriaModal");
   const list = document.getElementById("bacteriaModalList");
-  const title = overlay.querySelector(".modal-title");
-  if (title) title.textContent = "シャーレタイプを選択";
+  const titleEl2 = document.getElementById("bacteriaModalTitle");
+  const subtitleEl2 = document.getElementById("bacteriaModalSubtitle");
+  if (titleEl2) titleEl2.textContent = "シャーレタイプを選択";
+  if (subtitleEl2) subtitleEl2.style.display = "none";
 
   const unlocked = state.unlockedDishTypes || [];
   const unlockedTypes = dishTypeList.filter(dt => unlocked.includes(dt.id));
@@ -1187,50 +1624,20 @@ function openDishTypeModal() {
       if (changeDishType(dish, typeId, unlocked)) {
         saveGame(state);
         overlay.classList.remove("visible");
-        if (title) title.textContent = "菌を選択";
         rebuildSlide(selectedDishIndex);
       }
     });
   });
 
-  document.getElementById("bacteriaModalClose").onclick = () => {
-    overlay.classList.remove("visible");
-    if (title) title.textContent = "菌を選択";
-  };
+  document.getElementById("bacteriaModalClose").onclick = () => overlay.classList.remove("visible");
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) {
-      overlay.classList.remove("visible");
-      if (title) title.textContent = "菌を選択";
-    }
+    if (e.target === overlay) overlay.classList.remove("visible");
   });
 }
 
-// === ユーティリティ ===
-function formatNumber(n) {
-  if (n >= 1e12) return (n / 1e12).toFixed(1) + "T";
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
-  return n.toLocaleString();
-}
-
-/** 増殖速度の表示フォーマット（小数第2位まで） */
-function formatGrowthRate(gps) {
-  if (gps >= 1e6) return formatNumber(Math.floor(gps));
-  if (gps >= 100) return Math.floor(gps).toLocaleString();
-  if (gps >= 1) return gps.toFixed(1);
-  return gps.toFixed(2);
-}
-
 // === レベルアップモーダル ===
-
-/** レベルアップキュー（複数レベル同時上昇時に順番に表示） */
 let levelUpQueue = [];
 
-/**
- * レベルアップモーダルを表示する
- * @param {number[]} levelsGained - 上がったレベルの配列 [2, 3, ...]
- */
 function showLevelUpModal(levelsGained) {
   levelUpQueue = [...levelsGained];
   processLevelUpQueue();
@@ -1250,7 +1657,6 @@ function processLevelUpQueue() {
 
   headerEl.textContent = "LEVEL UP!";
   levelEl.textContent = `Lv.${level}`;
-
   choicesEl.innerHTML = "";
 
   if (rewardData.isMilestone) {
@@ -1262,7 +1668,7 @@ function processLevelUpQueue() {
     btn.addEventListener("click", () => {
       applyReward(state, reward, bacteriaList);
       overlay.classList.remove("visible");
-      updateMoney();
+      updateHeader();
       renderShopPanel();
       saveGame(state);
       processLevelUpQueue();
@@ -1277,8 +1683,8 @@ function processLevelUpQueue() {
       btn.addEventListener("click", () => {
         applyReward(state, reward, bacteriaList);
         overlay.classList.remove("visible");
-        updateMoney();
-        renderShopPanel();
+        updateHeader();
+        if (currentPanel === "shop") renderShopPanel();
         saveGame(state);
         processLevelUpQueue();
       });

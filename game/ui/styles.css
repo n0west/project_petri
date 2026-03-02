@@ -6,91 +6,32 @@
 }
 
 :root {
-  --radius: 10px;
-
-  /* グリッド（方眼紙） */
+  --radius: 12px;
   --grid-size: 20px;
   --grid-line-width: 1px;
-}
 
-/* === テーマ: ダーク（デフォルト） === */
-[data-theme="dark"], :root {
+  /* ダークテーマ（固定） */
   --bg-primary: #0f0f1a;
-  --bg-card: #1a1a2e;
-  --bg-card-hover: #1f1f3a;
+  --bg-header: #000000;
+  --bg-card: #0e0e0e;
+  --bg-card-alt: #1a1a1a;
+  --bg-card-hover: #1f1f1f;
   --accent: #e94560;
   --accent-dim: #a83248;
-  --text-primary: #e0e0e0;
+  --text-primary: #ffffff;
   --text-secondary: #999;
-  --text-muted: #666;
-  --money-color: #F4D03F;
+  --text-muted: #555;
+  --money-color: #ffffff;
   --success: #7EC8A0;
-  --border: #0f3460;
-  --border-subtle: rgba(255, 255, 255, 0.05);
-  --grid-color: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.15);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --grid-color: rgba(255, 255, 255, 0.05);
   --badge-bg: rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-shadow-light: rgba(255, 255, 255, 0.08);
-  --glass-shadow-dark: rgba(0, 0, 0, 0.3);
-  --glass-highlight: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.2);
+  --glass-shadow-light: rgba(255, 255, 255, 0.06);
+  --glass-shadow-dark: rgba(0, 0, 0, 0.5);
+  --glass-highlight: rgba(255, 255, 255, 0.06);
   --auto-active-bg: rgba(126, 200, 160, 0.15);
-  --auto-inactive-bg: rgba(255, 255, 255, 0.05);
-}
-
-/* ホワイトテーマではSVGアイコン（fill:white）を反転 */
-[data-theme="white"] .nav-icon,
-[data-theme="white"] .header-icon,
-[data-theme="white"] .pill-icon-img,
-[data-theme="white"] .harvest-icon-img {
-  filter: invert(1);
-}
-
-/* === テーマ: ホワイト === */
-[data-theme="white"] {
-  --bg-primary: #f5f5f0;
-  --bg-card: #ffffff;
-  --bg-card-hover: #f0f0ea;
-  --accent: #d63851;
-  --accent-dim: #b02e44;
-  --text-primary: #2a2a2a;
-  --text-secondary: #777;
-  --text-muted: #aaa;
-  --money-color: #c5a018;
-  --success: #4a9a6e;
-  --border: #ddd;
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --grid-color: rgba(0, 0, 0, 0.08);
-  --badge-bg: rgba(0, 0, 0, 0.06);
-  --glass-border: rgba(0, 0, 0, 0.1);
-  --glass-shadow-light: rgba(255, 255, 255, 0.6);
-  --glass-shadow-dark: rgba(0, 0, 0, 0.1);
-  --glass-highlight: rgba(255, 255, 255, 0.5);
-  --auto-active-bg: rgba(74, 154, 110, 0.12);
-  --auto-inactive-bg: rgba(0, 0, 0, 0.04);
-}
-
-/* === テーマ: ブループリント === */
-[data-theme="blueprint"] {
-  --bg-primary: #0a2a4a;
-  --bg-card: #0e3460;
-  --bg-card-hover: #12406e;
-  --accent: #4fc3f7;
-  --accent-dim: #2998cc;
-  --text-primary: #d0e8f8;
-  --text-secondary: #7eb8d8;
-  --text-muted: #4a8ab0;
-  --money-color: #ffe082;
-  --success: #81c784;
-  --border: #1a5a8a;
-  --border-subtle: rgba(100, 180, 255, 0.08);
-  --grid-color: rgba(100, 180, 255, 0.15);
-  --badge-bg: rgba(100, 180, 255, 0.12);
-  --glass-border: rgba(100, 180, 255, 0.15);
-  --glass-shadow-light: rgba(100, 180, 255, 0.1);
-  --glass-shadow-dark: rgba(0, 0, 0, 0.3);
-  --glass-highlight: rgba(100, 180, 255, 0.1);
-  --auto-active-bg: rgba(129, 199, 132, 0.15);
-  --auto-inactive-bg: rgba(100, 180, 255, 0.06);
 }
 
 html {
@@ -106,129 +47,546 @@ body {
   background-size: var(--grid-size) var(--grid-size);
   color: var(--text-primary);
   min-height: 100dvh;
+  height: 100dvh;        /* ボディ自体はビューポート高に固定 */
+  overflow: hidden;      /* ボディレベルのスクロールを禁止（mainのみスクロール） */
   display: flex;
   flex-direction: column;
 }
 
-/* === ヘッダー（透明��ーバーレイ） === */
+/* === ヘッダー === */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
-  padding-top: max(8px, env(safe-area-inset-top));
+  padding: max(12px, env(safe-area-inset-top)) 16px 10px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
-  background: transparent;
-  border-bottom: none;
-  position: absolute;
+  background: var(--bg-header);
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
   z-index: 100;
-  pointer-events: none;
+  flex-shrink: 0;
 }
 
-.header > * {
-  pointer-events: auto;
-}
-
-.header-left {
+.header-gold {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.header-money {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--money-color);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-
-.header-cp {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--success);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-
-.header-exp {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--accent);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-
-.debug-exp-btn {
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 2px 6px;
-  border: 1px dashed var(--accent);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--accent);
-  cursor: pointer;
-  opacity: 0.7;
-}
-.debug-exp-btn:active {
-  opacity: 1;
-  background: var(--accent);
-  color: var(--bg);
+  gap: 6px;
 }
 
 .header-icon {
   flex-shrink: 0;
-  opacity: 0.85;
+  opacity: 0.9;
+  filter: var(--icon-filter, none);
 }
 
-/* === テーマ切り替えボタン === */
-.theme-toggle-btn {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  padding: 4px 8px;
+.header-money {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--money-color);
+}
+
+.header-lv {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: border-color 0.2s;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
-.theme-toggle-btn:hover {
-  border-color: var(--accent);
+.header-lv-text {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-primary);
+  letter-spacing: 0.03em;
 }
 
-.theme-toggle-icon {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: conic-gradient(
-    var(--bg-primary) 0deg 120deg,
-    var(--accent) 120deg 240deg,
-    var(--text-primary) 240deg 360deg
-  );
-  border: 1px solid var(--text-muted);
+.header-lv-text strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.header-exp-bar-wrap {
+  width: 80px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.header-exp-bar {
+  height: 100%;
+  background: var(--text-primary);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+  margin-left: auto; /* 右始まり（LV数値に揃える） */
 }
 
 /* === メインエリア === */
 .main {
   flex: 1;
-  padding: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* === ページシステム === */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.page--hidden {
+  display: none;
+}
+
+.page--active {
+  display: flex;
+}
+
+/* === ページタイトル === */
+.page-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 20px 16px 12px;
+}
+
+/* === 検体室: タブ切り替え === */
+.storage-tabs {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px 16px;
+}
+
+.storage-tab {
+  flex: 1;
+  padding: 10px;
+  background: var(--bg-card-alt);  /* 未選択時もテーマ色の薄い背景でボタン感を出す */
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.storage-tab--active {
+  background: var(--bg-card);
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.storage-content {
+  flex: 1;
+  padding: 0 12px;
+  padding-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* === 検体室: 菌カード（保管庫） === */
+.stock-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+/* 菌ドット点滅アニメーション（fill-opacityとのかけ算でドットごとに濃淡が出る） */
+@keyframes bacteria-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.55; } /* 0.3だと暗すぎるため緩和（グラデーションの比率は保持） */
+}
+
+.bacteria-dot {
+  animation: bacteria-pulse 4s ease-in-out infinite; /* メインシャーレのWAVE_PERIOD(4000ms)に合わせる */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bacteria-dot { animation: none; }
+}
+
+.bacteria-mini-dish {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mini-dish-border, rgba(255, 255, 255, 0.3));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--mini-dish-bg, rgba(0, 0, 0, 0.4));
+  overflow: hidden; /* SVGドットを円内にクリップ */
+}
+
+.bacteria-mini-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.stock-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stock-card-name-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.stock-card-name {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.stock-card-count {
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stock-card-stats {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.stock-card-stats .stat-val {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stock-card-env {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.stock-card-sell-btn {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s;
+}
+
+.stock-card-sell-btn:hover {
+  border-color: var(--text-primary);
+}
+
+.stock-card-sell-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.stock-empty {
+  text-align: center;
+  padding: 40px 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* === 環境バッジ（SVG画像） === */
+/* design/Components のSVGをそのまま使用（75×20px） */
+.env-badge-img {
+  display: block;
+  height: 20px;
+  width: auto;
+  filter: var(--icon-filter, none);
+}
+
+/* === 検体室: 依頼タブ === */
+.quest-lv-section {
+  padding: 0 4px 16px;
+}
+
+.quest-lv-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.quest-lv-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.quest-lv-value {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.quest-lv-bar-wrap {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.quest-lv-bar {
+  height: 100%;
+  background: var(--text-primary);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+  margin-left: auto; /* 右始まり（dish-progress-fillと同様） */
+}
+
+.quest-lv-next {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.quest-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.quest-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 160px; /* 縦に大きめ */
+}
+
+.quest-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.quest-card-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mini-dish-border, rgba(255, 255, 255, 0.3));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--mini-dish-bg, rgba(0, 0, 0, 0.4));
+  overflow: hidden; /* SVGドットを円内にクリップ */
+}
+
+.quest-card-dot-inner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.quest-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-card-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+/* 依頼数量（大きな数字＋個） */
+.quest-card-amount {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.quest-card-amount-unit {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-left: 1px;
+}
+
+.quest-card-reward {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.quest-card-timer {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.quest-card-divider {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.quest-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.quest-card-after {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.quest-card-deliver-btn {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s;
+}
+
+.quest-card-deliver-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.quest-card-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 120px;
+  color: var(--text-muted);
+}
+
+.quest-card-empty-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.quest-card-empty-timer {
+  font-size: 0.7rem;
+}
+
+/* === ショップ === */
+.shop-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  /* marginなし: storage-content の padding/gap で管理 */
+}
+
+.shop-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-card-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.shop-card-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.shop-card-level {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.shop-card-desc {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.shop-card-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.shop-card-price {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.shop-card-buy-btn {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s;
+}
+
+.shop-card-buy-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.shop-card-buy-btn:hover:not(:disabled) {
+  border-color: var(--text-primary);
+}
+
+.shop-card-maxed {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.shop-section-title {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 4px 0;
+  /* storage-content の padding(12px) 内に収まるように横パディングなし */
 }
 
 /* === シャーレスワイパー === */
 .dish-swiper {
   overflow: hidden;
-  margin-bottom: 0;
   touch-action: pan-y;
 }
 
@@ -247,7 +605,6 @@ body {
   flex-shrink: 0;
   background: transparent;
   padding: 12px 16px;
-  padding-top: max(40px, calc(env(safe-area-inset-top) + 32px));
   display: flex;
   flex-direction: column;
 }
@@ -255,7 +612,7 @@ body {
 .dish-slide.locked {
   align-items: center;
   justify-content: center;
-  min-height: 80dvh;
+  min-height: 60dvh;
   color: var(--text-muted);
   font-size: 0.9rem;
 }
@@ -263,13 +620,14 @@ body {
 /* === 菌名+ステータス（シャーレ上部） === */
 .dish-header-info {
   text-align: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .dish-bacteria-name {
-  font-size: 1.15rem;
-  font-weight: 700;
-  margin-bottom: 4px;
+  font-size: 1.8rem;
+  font-weight: 800;
+  margin-bottom: 5px;
+  letter-spacing: -0.01em;
 }
 
 .dish-bacteria-stats {
@@ -283,12 +641,41 @@ body {
   color: var(--text-primary);
 }
 
+/* === シャーレナビ（矢印＋Canvas） === */
+.dish-nav {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 8px;
+}
+
+.dish-nav-btn {
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 8px 6px;
+  opacity: 0.5;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+
+.dish-nav-btn:disabled {
+  opacity: 0.15;
+  cursor: default;
+}
+
+.dish-nav-btn:not(:disabled):hover {
+  opacity: 1;
+}
+
 /* === ステータスエリア（シャーレ下部） === */
 .dish-status-area {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   gap: 12px;
 }
 
@@ -306,18 +693,8 @@ body {
 
 .dish-env-badges {
   display: flex;
-  gap: 6px;
-}
-
-.env-badge {
-  display: inline-block;
-  padding: 4px 10px;
-  background: var(--badge-bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-primary);
+  flex-direction: column;
+  gap: 5px;
 }
 
 .dish-status-right {
@@ -335,7 +712,7 @@ body {
 }
 
 .dish-count {
-  font-size: 2rem;
+  font-size: 2.2rem;
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -343,16 +720,16 @@ body {
 }
 
 .dish-count-unit {
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 400;
   color: var(--text-secondary);
 }
 
-/* プログレスバー */
+/* プログレスバー（右→左: 数値が右寄せのため右始まり） */
 .dish-progress-bar {
   width: 100%;
   height: 4px;
-  background: var(--border);
+  background: rgba(255, 255, 255, 0.15);
   border-radius: 2px;
   margin-top: 4px;
   overflow: hidden;
@@ -363,7 +740,7 @@ body {
   background: var(--text-primary);
   border-radius: 2px;
   transition: width 0.3s ease;
-  margin-left: auto;
+  margin-left: auto; /* 右始まり */
 }
 
 .dish-count-sub {
@@ -378,20 +755,14 @@ body {
   color: var(--text-secondary);
 }
 
+.dish-efficiency strong {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
 .dish-growth-rate {
   font-size: 0.7rem;
   color: var(--text-secondary);
-}
-
-.dish-equilibrium {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-}
-
-.dish-death-rate {
-  font-size: 0.7rem;
-  color: var(--accent);
-  opacity: 0.7;
 }
 
 /* === ガラス風シャーレ === */
@@ -399,18 +770,17 @@ body {
   display: flex;
   justify-content: center;
   position: relative;
-  margin-bottom: 8px;
+  flex: 1;
 }
 
 .dish-glass {
   position: relative;
   border-radius: 50%;
-  border: 1px solid var(--glass-border);
+  border: 1.5px solid var(--glass-border);
   box-shadow:
     inset 0 -6px 16px var(--glass-shadow-dark),
     inset 0 3px 10px var(--glass-shadow-light),
-    0 0 24px rgba(0, 0, 0, 0.15),
-    0 0 60px rgba(0, 0, 0, 0.08);
+    0 0 40px rgba(0, 0, 0, 0.3);
   overflow: hidden;
 }
 
@@ -435,20 +805,12 @@ body {
   touch-action: none;
 }
 
-/* Canvas wrapper内で非ガラスラップ時用のフォールバック */
-.dish-canvas-wrapper canvas {
-  border-radius: 50%;
-  max-width: 100%;
-  height: auto;
-  touch-action: none;
-}
-
 /* === シャーレインジケーター === */
 .dish-indicator {
   display: flex;
   justify-content: center;
   gap: 8px;
-  margin-bottom: 12px;
+  padding: 4px 0 8px;
 }
 
 .dish-dot {
@@ -462,63 +824,19 @@ body {
 
 .dish-dot.active {
   opacity: 1;
-  background: var(--accent);
+  background: var(--text-primary);
 }
 
 .dish-dot.locked {
   opacity: 0.15;
 }
 
-.dish-type-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--accent);
-  text-align: center;
-  margin-bottom: 2px;
-}
-
-/* ストック・ショップ等で使用 */
-.bacteria-stats {
-  display: flex;
-  gap: 8px;
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-}
-
-.stat-rating {
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.bacteria-env {
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-}
-
-/* === 空シャーレ === */
-.dish-empty {
-  text-align: center;
-  padding: 20px 0;
-  color: var(--text-muted);
-}
-
-.dish-empty-label {
-  font-size: 1rem;
-  margin-bottom: 8px;
-}
-
-.dish-env-readonly {
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-  text-align: center;
-}
-
-/* === 操作ボタン群（Figmaレイアウト: 左に小ピル縦積み、右に大採取ボタン） === */
+/* === 操作ボタン群 === */
 .dish-button-row {
   display: flex;
   gap: 10px;
   align-items: stretch;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .dish-button-col {
@@ -533,9 +851,9 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: 999px;
   color: var(--text-primary);
   font-size: 0.8rem;
@@ -555,18 +873,12 @@ body {
   color: var(--success);
 }
 
-.pill-icon {
-  font-size: 0.9rem;
-  flex-shrink: 0;
-  width: 1.1em;
-  text-align: center;
-}
-
 .pill-icon-img {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-  opacity: 0.7;
+  opacity: 0.8;
+  filter: var(--icon-filter, none);
 }
 
 .btn--pill.active .pill-icon-img {
@@ -576,11 +888,13 @@ body {
 .pill-text {
   font-size: 0.8rem;
   line-height: 1.3;
+  font-weight: 600;
 }
 
 .pill-sub {
   font-size: 0.65rem;
   opacity: 0.7;
+  font-weight: 400;
 }
 
 /* 大型採取ボタン */
@@ -593,7 +907,7 @@ body {
   gap: 4px;
   padding: 20px 16px;
   background: var(--bg-card);
-  border: 2px solid var(--text-primary);
+  border: 1.5px solid var(--text-primary);
   border-radius: 999px;
   color: var(--text-primary);
   cursor: pointer;
@@ -603,12 +917,8 @@ body {
   transition: all 0.15s;
 }
 
-.btn--harvest-lg:hover {
-  background: var(--bg-card-hover);
-}
-
 .btn--harvest-lg:active {
-  opacity: 0.85;
+  opacity: 0.8;
   transform: scale(0.98);
 }
 
@@ -618,13 +928,10 @@ body {
   gap: 8px;
 }
 
-.harvest-icon {
-  font-size: 1.2rem;
-}
-
 .harvest-icon-img {
   width: 22px;
   height: 22px;
+  filter: var(--icon-filter, none);
 }
 
 .harvest-label {
@@ -648,7 +955,33 @@ body {
   color: var(--text-muted);
 }
 
-/* レガシー: dish-actions（空シャーレ用） */
+/* === 空シャーレ === */
+.dish-empty {
+  text-align: center;
+  padding: 20px 0;
+  color: var(--text-muted);
+}
+
+.dish-empty-label {
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.dish-env-readonly {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.dish-type-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+/* 空シャーレのアクションボタン */
 .dish-actions {
   display: flex;
   gap: 8px;
@@ -690,21 +1023,18 @@ body {
   background: var(--accent-dim);
 }
 
-.btn--primary:disabled {
-  background: var(--accent-dim);
-}
-
 /* === 下部タブナビ === */
 .bottom-nav {
   display: flex;
   border-top: 1px solid var(--border);
-  background: var(--bg-card);
+  background: var(--bg-header);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   position: sticky;
   bottom: 0;
   z-index: 100;
+  flex-shrink: 0;
 }
 
 .bottom-nav-btn {
@@ -712,7 +1042,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   background: none;
   border: none;
   color: var(--text-secondary);
@@ -721,23 +1051,33 @@ body {
   font-family: inherit;
   cursor: pointer;
   text-align: center;
-  transition: color 0.15s, opacity 0.15s;
-}
-
-.bottom-nav-btn:hover {
-  color: var(--text-primary);
+  transition: color 0.15s;
+  position: relative;
 }
 
 .bottom-nav-btn.active {
-  color: var(--accent);
+  color: var(--text-primary);
   font-weight: 600;
+}
+
+/* アクティブ時のアンダーライン */
+.bottom-nav-btn.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  background: var(--text-primary);
+  border-radius: 1px;
 }
 
 .nav-icon {
   display: block;
-  width: 20px;
-  height: 20px;
-  opacity: 0.5;
+  width: 22px;
+  height: 22px;
+  opacity: 0.4;
+  filter: var(--icon-filter, none);
   transition: opacity 0.15s;
 }
 
@@ -750,191 +1090,7 @@ body {
   line-height: 1.2;
 }
 
-/* === パネル（ストック・ショップ） === */
-.panel {
-  display: none;
-  background: var(--bg-card);
-  border-radius: var(--radius);
-  padding: 12px;
-  margin: 12px;
-  margin-bottom: 12px;
-}
-
-.panel.visible {
-  display: block;
-}
-
-.panel-title {
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-/* === ストックリスト === */
-.stock-list {
-  list-style: none;
-}
-
-.stock-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.stock-item:last-child {
-  border-bottom: none;
-}
-
-.stock-item-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.stock-item-color {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.stock-item-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.stock-item-name {
-  font-size: 0.85rem;
-}
-
-.stock-item-breakdown {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-}
-
-.stock-item-btn {
-  font-size: 0.75rem;
-  padding: 6px 10px;
-  flex: none;
-}
-
-.stock-empty {
-  text-align: center;
-  padding: 20px 0;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-
-/* === ショップリスト === */
-.shop-section {
-  margin-bottom: 16px;
-}
-
-.shop-section-title {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 8px;
-}
-
-.shop-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.shop-item:last-child {
-  border-bottom: none;
-}
-
-.shop-item-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.shop-item-name {
-  font-size: 0.85rem;
-  font-weight: 500;
-}
-
-.shop-item-desc {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.shop-item-price {
-  color: var(--money-color);
-  font-size: 0.85rem;
-  font-weight: 600;
-  margin-right: 8px;
-  white-space: nowrap;
-}
-
-.shop-item-maxed {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-/* === 依頼パネル === */
-.quest-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  margin-bottom: 8px;
-}
-
-.quest-item:last-child {
-  margin-bottom: 0;
-}
-
-.quest-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.quest-title {
-  font-size: 0.85rem;
-  font-weight: 500;
-  margin-bottom: 4px;
-}
-
-.quest-timer {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.quest-stock {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.quest-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  margin-left: 12px;
-}
-
-.quest-reward {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--success);
-}
-
-/* === インライン環境設定（縦スライダー） === */
+/* === 環境設定スライダーコントロール（フリーシャーレ用） === */
 .dish-env-controls {
   display: flex;
   justify-content: center;
@@ -979,27 +1135,11 @@ body {
 .env-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  transition: transform 0.1s;
-}
-
-.env-slider::-webkit-slider-thumb:active {
-  transform: scale(1.15);
-}
-
-.env-slider::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  background: white;
+  border: 2px solid rgba(255, 255, 255, 0.5);
   cursor: pointer;
 }
 
@@ -1018,7 +1158,7 @@ body {
 }
 
 .env-slider-label.active {
-  color: var(--accent);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -1035,25 +1175,24 @@ body {
 }
 
 @keyframes harvest-float {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-40px) scale(1.2);
-  }
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-40px) scale(1.2); }
 }
 
-/* === モーダル（菌選択） === */
+/* === モーダル（共通ベース） === */
 .modal-overlay {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.7);
   z-index: 200;
   justify-content: center;
   align-items: flex-end;
+  touch-action: none; /* モーダル背後のページスクロールを防止 */
+}
+
+.modal-overlay--center {
+  align-items: center;
 }
 
 .modal-overlay.visible {
@@ -1070,16 +1209,61 @@ body {
   overflow-y: auto;
 }
 
+.modal-overlay--center .modal {
+  border-radius: var(--radius);
+}
+
 .modal-title {
   font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.modal-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
 }
 
 .modal-options {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* スクロール可能なハーフモーダル（キャンセルが最下部に固定） */
+.modal--scrollable {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal--scrollable .modal-header {
+  padding: 20px 16px 12px;
+  flex-shrink: 0;
+}
+
+.modal--scrollable .modal-title {
+  margin-bottom: 0;
+}
+
+.modal--scrollable .modal-subtitle {
+  margin-top: 4px;
+  margin-bottom: 0;
+}
+
+.modal--scrollable .modal-options {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px 8px;
+}
+
+.modal--scrollable .modal-actions {
+  padding: 12px 16px;
+  margin-top: 0;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
 }
 
 .modal-option {
@@ -1095,12 +1279,7 @@ body {
 }
 
 .modal-option:hover {
-  border-color: var(--accent);
-}
-
-.modal-option.selected {
-  border-color: var(--accent);
-  background: rgba(233, 69, 96, 0.1);
+  border-color: var(--text-primary);
 }
 
 .modal-option-color {
@@ -1113,6 +1292,7 @@ body {
 .modal-option-text {
   flex: 1;
   font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .modal-option-sub {
@@ -1120,10 +1300,187 @@ body {
   color: var(--text-muted);
 }
 
+.modal-option.selected {
+  border-color: var(--text-primary);
+}
+
+.modal-option--clear .modal-option-text {
+  color: var(--text-primary);
+}
+
 .modal-actions {
   display: flex;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* === アクションモーダル（売却・配置） === */
+.modal--action {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  max-height: 80dvh;
+}
+
+.modal-action-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.modal-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 12px 0;
+}
+
+.modal-bacteria-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.modal-bacteria-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mini-dish-border, rgba(255, 255, 255, 0.3));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--mini-dish-bg, rgba(0, 0, 0, 0.4));
+  overflow: hidden; /* SVGドットを円内にクリップ */
+}
+
+.modal-bacteria-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  flex: 1;
+}
+
+.modal-bacteria-stock {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.modal-bacteria-stock strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.modal-input-box {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.modal-input-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.modal-input-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.modal-input-sublabel {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.modal-input-values {
+  display: flex;
+  flex-direction: column; /* 売却数→金額 の縦積み */
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.modal-input-count {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-input-total {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* スライダー */
+.modal-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.modal-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+.modal-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  border: none;
+  cursor: pointer;
+}
+
+/* アクションモーダルのボタン行 */
+.modal-action-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-btn-cancel {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 8px 12px;
+}
+
+.modal-btn-confirm {
+  flex: 1;
+  padding: 12px 20px;
+  background: transparent;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.modal-btn-confirm:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* === レベルアップモーダル === */
@@ -1143,13 +1500,13 @@ body {
 .levelup-level {
   font-size: 2rem;
   font-weight: 900;
-  color: var(--text);
+  color: var(--text-primary);
   margin-bottom: 12px;
 }
 
 .levelup-desc {
   font-size: 0.85rem;
-  color: var(--text-sub);
+  color: var(--text-secondary);
   margin-bottom: 20px;
 }
 
@@ -1165,28 +1522,20 @@ body {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--card-bg);
+  background: var(--bg-primary);
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s;
+  font-family: inherit;
+  color: var(--text-primary);
 }
 
 .levelup-choice:hover {
-  border-color: var(--accent);
-}
-
-.levelup-choice:active {
-  background: var(--accent);
-  color: var(--bg);
-}
-
-.levelup-choice:active .levelup-choice-desc {
-  color: var(--bg);
+  border-color: var(--text-primary);
 }
 
 .levelup-choice--milestone {
   border-color: var(--accent);
-  background: rgba(var(--accent-rgb, 100, 200, 255), 0.08);
 }
 
 .levelup-choice-label {
@@ -1197,27 +1546,74 @@ body {
 
 .levelup-choice-desc {
   font-size: 0.8rem;
-  color: var(--text-sub);
+  color: var(--text-secondary);
 }
 
-/* === レスポンシブ === */
-@media (min-width: 768px) {
-  .main {
-    max-width: 600px;
-    margin: 0 auto;
-    padding: 0 20px;
+/* === ショップ: 背景色変更 === */
+.color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  /* ダーク・ライト両テーマで見えるよう、暗い枠と明るいハイライトを重ねる */
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35), 0 0 0 2.5px rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
+.shop-radio-btn {
+  font-size: 1.3rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: color 0.15s;
+}
+
+.shop-radio-btn--active {
+  color: var(--text-primary);
+}
+
+/* ストック・ショップ等で使用（レガシー） */
+.bacteria-stats {
+  display: flex;
+  gap: 8px;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.stat-rating {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.bacteria-env {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+/* === PC版: アプリ全体をスマホ幅（480px）に収める === */
+@media (min-width: 540px) {
+  html {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    min-height: 100dvh;
+    align-items: flex-start;
   }
 
-  .header {
-    padding: 8px calc(50% - 284px);
+  body {
+    max-width: 480px;
+    width: 100%;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
   }
+}
 
-  .bottom-nav {
-    padding: 0 calc(50% - 284px);
-  }
-
-  .modal {
-    border-radius: var(--radius);
-    align-self: center;
+/* モーダルはPC幅でも中央配置 */
+@media (min-width: 540px) {
+  .modal--action {
+    max-width: 420px;
   }
 }
