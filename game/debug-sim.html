@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petri Dev Tools</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+      background: #0f0f1a;
+      color: #c8c8d8;
+      padding: 24px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    h1 { color: #e94560; margin-bottom: 4px; font-size: 1.3rem; }
+    .subtitle { color: #555; margin-bottom: 20px; font-size: 12px; }
+    h2 { color: #9999cc; margin-bottom: 10px; font-size: 0.95rem; border-bottom: 1px solid #1e1e30; padding-bottom: 4px; }
+    section { margin-bottom: 28px; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; margin-bottom: 24px; }
+    .tab-btn {
+      padding: 6px 16px; cursor: pointer;
+      background: #1a1a2e; border: 1px solid #2a2a3e; color: #666;
+      border-radius: 4px; font-family: inherit; font-size: 13px;
+      transition: all 0.15s;
+    }
+    .tab-btn.active { background: #e94560; color: #fff; border-color: #e94560; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Params grid */
+    .params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .param-item { display: flex; flex-direction: column; gap: 3px; }
+    .param-item label { color: #666; font-size: 11px; }
+    .param-item input {
+      background: #0a0a14; border: 1px solid #2a2a3e; color: #e0e0e0;
+      padding: 5px 8px; border-radius: 3px; font-family: inherit; font-size: 13px;
+    }
+    .param-item input:focus { outline: 1px solid #e94560; border-color: #e94560; }
+
+    /* Buttons */
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      padding: 6px 14px; cursor: pointer;
+      background: #1a1a2e; border: 1px solid #2a2a3e; color: #c8c8d8;
+      border-radius: 4px; font-family: inherit; font-size: 12px;
+      transition: all 0.15s;
+    }
+    button:hover:not(:disabled) { border-color: #e94560; color: #e94560; }
+    button.primary { background: #e94560; color: #fff; border-color: #e94560; }
+    button.primary:hover:not(:disabled) { background: #c03550; }
+    button:disabled { opacity: 0.35; cursor: default; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      background: #08080f; color: #555;
+      text-align: left; padding: 6px 10px;
+      border-bottom: 1px solid #1e1e30; white-space: nowrap;
+    }
+    td { padding: 5px 10px; border-bottom: 1px solid #141425; white-space: nowrap; }
+    tr:hover td { background: #12121f; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .muted { color: #444; }
+    .rarity-common    { color: #88b0d8; }
+    .rarity-uncommon  { color: #80d880; }
+    .rarity-rare      { color: #d8a860; }
+    .rarity-legendary { color: #d060d0; }
+
+    /* Color swatch */
+    .color-dot {
+      display: inline-block; width: 10px; height: 10px;
+      border-radius: 50%; vertical-align: middle; margin-right: 4px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    /* Textarea & status */
+    textarea {
+      width: 100%; height: 140px;
+      background: #0a0a14; border: 1px solid #2a2a3e; color: #c8c8d8;
+      padding: 8px; border-radius: 4px; font-family: inherit; font-size: 12px;
+      resize: vertical; margin-bottom: 8px;
+    }
+    .status {
+      font-size: 12px; padding: 6px 10px; border-radius: 3px; margin-top: 6px;
+    }
+    .status.ok  { background: rgba(80,200,120,0.1); color: #60d890; }
+    .status.err { background: rgba(233,69,96,0.1);  color: #e94560; }
+
+    /* Note text */
+    .note { color: #444; font-size: 11px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<h1>🔬 Petri Dev Tools</h1>
+<p class="subtitle">ゲームを起動せずにバランスを確認・菌データを編集するための開発ツール</p>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="sim">シミュレーター</button>
+  <button class="tab-btn" data-tab="csv">菌データ CSV</button>
+</div>
+
+<!-- ===================== Simulator ===================== -->
+<div id="sim" class="tab-panel active">
+  <section>
+    <h2>バランスパラメータ</h2>
+    <div class="params-grid" id="paramsGrid"></div>
+    <div class="btn-row">
+      <button class="primary" id="recalcBtn">更新して再計算</button>
+      <button id="downloadConfigBtn">balanceConfig.json をダウンロード</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>シミュレーション結果
+      <small style="color:#444; font-weight:normal; font-size:11px">
+        （アップグレードなし・培養地 L0 のベースライン）
+      </small>
+    </h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>菌名</th>
+            <th>レア</th>
+            <th>最適環境</th>
+            <th class="num">均衡点（最適）</th>
+            <th class="num">均衡点（不一致）</th>
+            <th class="num">単価 G/個</th>
+            <th class="num">G/分 (auto L0)</th>
+          </tr>
+        </thead>
+        <tbody id="simTableBody"></tbody>
+      </table>
+    </div>
+    <p class="note">
+      均衡点 = 増殖と死亡が釣り合う個体数（growthDivisorは比率に影響しないため容量・deathRateのみ関係）<br>
+      G/分(auto L0) = 単価 × 自動採取量L0 × (60 ÷ autoIntervalTicks)　不一致環境 = 温度・pH どちらも逆
+    </p>
+  </section>
+</div>
+
+<!-- ===================== CSV tab ===================== -->
+<div id="csv" class="tab-panel">
+  <section>
+    <h2>菌データ一覧</h2>
+    <div class="btn-row" style="margin-bottom:10px">
+      <button id="copyCSVBtn">CSV をクリップボードにコピー</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead id="bacteriaTableHead"></thead>
+        <tbody id="bacteriaTableBody"></tbody>
+      </table>
+    </div>
+    <p class="note">Google Sheets に貼り付けて編集 → ファイル ＞ ダウンロード ＞ CSV で書き出し → 下のインポートで取り込む</p>
+  </section>
+
+  <section>
+    <h2>CSV インポート</h2>
+    <textarea id="csvImport" placeholder="id,name,description,...&#10;kin_001,コロニン,..."></textarea>
+    <div class="btn-row">
+      <button class="primary" id="previewBtn">インポートしてプレビュー</button>
+      <button id="downloadJSONBtn" disabled>bacteria.json をダウンロード</button>
+    </div>
+    <div id="importStatus" class="status" style="display:none"></div>
+  </section>
+</div>
+
+<!-- ===================== Script ===================== -->
+<script type="module">
+import { setBalanceConfig, getBalanceConfig } from './engine/balanceManager.js';
+import { calcEffectiveGrowth, calcEquilibriumPoint } from './engine/petriDish.js';
+import { calcUnitPrice } from './engine/economy.js';
+
+// ── State ──────────────────────────────────────────────────────────
+let bacteriaList = [];
+let config = null;
+let importedBacteria = null;
+
+// ── Boot ───────────────────────────────────────────────────────────
+async function init() {
+  const [bData, cfgData] = await Promise.all([
+    fetch('./data/bacteria.json').then(r => r.json()),
+    fetch('./data/balanceConfig.json').then(r => r.json()),
+  ]);
+  bacteriaList = bData;
+  config = cfgData;
+  setBalanceConfig(config);
+  buildParamsForm(config);
+  renderSimTable(bacteriaList);
+  renderBacteriaTable(bacteriaList);
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === id));
+  });
+});
+
+// ── Params form ────────────────────────────────────────────────────
+const PARAM_DEFS = [
+  { key: 'growth.divisor',               label: '増殖除数 (growth.divisor)',              path: ['growth','divisor'] },
+  { key: 'capacity.base',                label: 'シャーレ容量 (capacity.base)',            path: ['capacity','base'] },
+  { key: 'environment.mismatchBase',     label: '環境不一致ベース (mismatchBase)',           path: ['environment','mismatchBase'] },
+  { key: 'environment.adaptabilityScale',label: '適応力スケール (adaptabilityScale)',        path: ['environment','adaptabilityScale'] },
+  { key: 'economy.productivityDivisor',  label: '生産性除数 (productivityDivisor)',         path: ['economy','productivityDivisor'] },
+  { key: 'economy.basePrices.common',    label: '基本価格 common',                         path: ['economy','basePrices','common'] },
+  { key: 'economy.basePrices.uncommon',  label: '基本価格 uncommon',                       path: ['economy','basePrices','uncommon'] },
+  { key: 'economy.basePrices.rare',      label: '基本価格 rare',                           path: ['economy','basePrices','rare'] },
+  { key: 'economy.basePrices.legendary', label: '基本価格 legendary',                      path: ['economy','basePrices','legendary'] },
+];
+
+function getAt(obj, path) {
+  return path.reduce((o, k) => (o != null ? o[k] : undefined), obj);
+}
+function setAt(obj, path, value) {
+  const parent = path.slice(0, -1).reduce((o, k) => o[k], obj);
+  parent[path[path.length - 1]] = value;
+}
+
+function buildParamsForm(cfg) {
+  const grid = document.getElementById('paramsGrid');
+  grid.innerHTML = PARAM_DEFS.map(d => {
+    const val = getAt(cfg, d.path) ?? '';
+    return `<div class="param-item">
+      <label>${d.label}</label>
+      <input type="number" step="any" data-key="${d.key}" value="${val}">
+    </div>`;
+  }).join('');
+}
+
+function applyParams() {
+  document.querySelectorAll('#paramsGrid input').forEach(input => {
+    const def = PARAM_DEFS.find(d => d.key === input.dataset.key);
+    if (def) setAt(config, def.path, Number(input.value));
+  });
+  setBalanceConfig(config);
+}
+
+document.getElementById('recalcBtn').addEventListener('click', () => {
+  applyParams();
+  renderSimTable(bacteriaList);
+});
+
+document.getElementById('downloadConfigBtn').addEventListener('click', () => {
+  applyParams();
+  downloadJSON(config, 'balanceConfig.json');
+});
+
+// ── Simulation table ───────────────────────────────────────────────
+// 環境の「反対側」（ペナルティが最大になる組み合わせ）
+const OPPOSITE = {
+  temperature: { low: 'high', medium: 'low', high: 'low' },
+  ph:          { acidic: 'alkaline', neutral: 'acidic', alkaline: 'acidic' },
+};
+
+function renderSimTable(list) {
+  const cfg = getBalanceConfig();
+  const capacity    = cfg.capacity?.base ?? 1000;
+  const harvestL0   = (cfg.harvest?.amounts ?? [5])[0];
+  const autoTicks   = cfg.harvest?.autoIntervalTicks ?? 60;
+  const ENV_BONUS   = 1.0; // アップグレードなし（envControl=0 → envBonus=1.0）
+  const MED_MULTI   = 1.0; // 培養地L0
+
+  document.getElementById('simTableBody').innerHTML = list.map(b => {
+    const optEnv = b.environment;
+    const misEnv = {
+      temperature: OPPOSITE.temperature[optEnv.temperature],
+      ph:          OPPOSITE.ph[optEnv.ph],
+    };
+
+    const effOpt = calcEffectiveGrowth(b, optEnv, ENV_BONUS, MED_MULTI);
+    const effMis = calcEffectiveGrowth(b, misEnv, ENV_BONUS, MED_MULTI);
+    const eqOpt  = Math.round(calcEquilibriumPoint(effOpt, b.stats.deathRate, capacity));
+    const eqMis  = Math.round(calcEquilibriumPoint(effMis, b.stats.deathRate, capacity));
+    const price  = calcUnitPrice(b);
+    // 1分間に何回収穫できるか × L0採取量 × 単価
+    const gpm    = +(price * harvestL0 * (60 / autoTicks)).toFixed(1);
+
+    return `<tr>
+      <td><span class="color-dot" style="background:${b.color}"></span>${b.name}</td>
+      <td class="rarity-${b.rarity}">${RARITY[b.rarity]}</td>
+      <td>${ENV[optEnv.temperature]} / ${ENV[optEnv.ph]}</td>
+      <td class="num">${eqOpt.toLocaleString()}</td>
+      <td class="num muted">${eqMis.toLocaleString()}</td>
+      <td class="num">${price.toFixed(2)}</td>
+      <td class="num">${gpm}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Bacteria CSV table ─────────────────────────────────────────────
+const CSV_COLS = [
+  'id','name','description','size','rarity','color','price','unlockCondition',
+  'growth','adaptability','productivity','deathRate','mutationRate','aggression',
+  'temperature','ph',
+];
+const COL_LABEL = {
+  id:'ID', name:'名前', description:'説明', size:'サイズ', rarity:'レア', color:'カラー',
+  price:'価格', unlockCondition:'解放条件', growth:'成長', adaptability:'適応',
+  productivity:'生産', deathRate:'死亡', mutationRate:'変異', aggression:'攻撃',
+  temperature:'温度', ph:'pH',
+};
+const NUM_COLS = new Set(['price','growth','adaptability','productivity','deathRate','mutationRate','aggression']);
+
+function bacteriaToRow(b) {
+  return [
+    b.id, b.name, b.description, b.size, b.rarity, b.color, b.price, b.unlockCondition,
+    b.stats.growth, b.stats.adaptability, b.stats.productivity, b.stats.deathRate,
+    b.stats.mutationRate, b.stats.aggression,
+    b.environment.temperature, b.environment.ph,
+  ];
+}
+
+function renderBacteriaTable(list) {
+  document.getElementById('bacteriaTableHead').innerHTML =
+    '<tr>' + CSV_COLS.map(c => `<th>${COL_LABEL[c]}</th>`).join('') + '</tr>';
+
+  document.getElementById('bacteriaTableBody').innerHTML = list.map(b => {
+    const row = bacteriaToRow(b);
+    return '<tr>' + row.map((v, i) => {
+      const col = CSV_COLS[i];
+      if (col === 'color') {
+        return `<td><span class="color-dot" style="background:${v}"></span>${v}</td>`;
+      }
+      if (col === 'rarity') return `<td class="rarity-${v}">${RARITY[v] ?? v}</td>`;
+      if (NUM_COLS.has(col)) return `<td class="num">${v}</td>`;
+      return `<td>${v}</td>`;
+    }).join('') + '</tr>';
+  }).join('');
+}
+
+// ── CSV export ─────────────────────────────────────────────────────
+function toCSV(list) {
+  const escape = v => {
+    const s = String(v ?? '');
+    return (s.includes(',') || s.includes('"') || s.includes('\n'))
+      ? '"' + s.replace(/"/g, '""') + '"'
+      : s;
+  };
+  const header = CSV_COLS.join(',');
+  const rows = list.map(b => bacteriaToRow(b).map(escape).join(','));
+  return [header, ...rows].join('\n');
+}
+
+document.getElementById('copyCSVBtn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(toCSV(bacteriaList));
+  const btn = document.getElementById('copyCSVBtn');
+  const orig = btn.textContent;
+  btn.textContent = 'コピー完了！';
+  setTimeout(() => { btn.textContent = orig; }, 2000);
+});
+
+// ── CSV import ─────────────────────────────────────────────────────
+function parseCSVLine(line) {
+  const result = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) {
+      result.push(cur); cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  result.push(cur);
+  return result;
+}
+
+function csvToBacteria(csvText) {
+  const lines = csvText.trim().split(/\r?\n/);
+  if (lines.length < 2) throw new Error('データ行がありません');
+  const header = parseCSVLine(lines[0]);
+  const get = (vals, col) => {
+    const idx = header.indexOf(col);
+    return idx >= 0 ? vals[idx] ?? '' : '';
+  };
+  return lines.slice(1).filter(l => l.trim()).map((line, i) => {
+    const v = parseCSVLine(line);
+    return {
+      id:              get(v, 'id'),
+      name:            get(v, 'name'),
+      description:     get(v, 'description'),
+      size:            get(v, 'size'),
+      rarity:          get(v, 'rarity'),
+      color:           get(v, 'color'),
+      price:           Number(get(v, 'price')),
+      unlockCondition: get(v, 'unlockCondition'),
+      stats: {
+        growth:       Number(get(v, 'growth')),
+        adaptability: Number(get(v, 'adaptability')),
+        productivity: Number(get(v, 'productivity')),
+        deathRate:    Number(get(v, 'deathRate')),
+        mutationRate: Number(get(v, 'mutationRate')),
+        aggression:   Number(get(v, 'aggression')),
+      },
+      environment: {
+        temperature: get(v, 'temperature'),
+        ph:          get(v, 'ph'),
+      },
+    };
+  });
+}
+
+document.getElementById('previewBtn').addEventListener('click', () => {
+  const text = document.getElementById('csvImport').value.trim();
+  const statusEl = document.getElementById('importStatus');
+  const dlBtn = document.getElementById('downloadJSONBtn');
+  importedBacteria = null;
+  dlBtn.disabled = true;
+
+  if (!text) {
+    showStatus(statusEl, 'err', 'CSVが空です');
+    return;
+  }
+  try {
+    const parsed = csvToBacteria(text);
+    if (parsed.length === 0) throw new Error('データが0件です');
+    importedBacteria = parsed;
+    renderBacteriaTable(parsed);
+    showStatus(statusEl, 'ok',
+      `${parsed.length}件をプレビューしました。菌データ一覧が更新されています。問題なければ JSON をダウンロードしてください。`);
+    dlBtn.disabled = false;
+  } catch (e) {
+    showStatus(statusEl, 'err', 'パースエラー: ' + e.message);
+  }
+});
+
+document.getElementById('downloadJSONBtn').addEventListener('click', () => {
+  if (importedBacteria) downloadJSON(importedBacteria, 'bacteria.json');
+});
+
+// ── Utils ──────────────────────────────────────────────────────────
+function downloadJSON(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function showStatus(el, type, msg) {
+  el.className = `status ${type}`;
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+const ENV = {
+  low: '低温', medium: '中温', high: '高温',
+  acidic: '酸性', neutral: '中性', alkaline: 'アルカリ性',
+};
+const RARITY = {
+  common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: 'レジェンダリー',
+};
+
+// ── Start ──────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
