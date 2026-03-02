@@ -6,31 +6,41 @@
   <title>Petri Dev Tools</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* 固定ナビ */
+    .jump-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+      background: #08080f; border-bottom: 1px solid #1e1e30;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 8px 24px;
+      font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+    }
+    .jump-nav-title {
+      color: #e94560; font-size: 13px; font-weight: bold;
+      margin-right: 4px; white-space: nowrap; flex-shrink: 0;
+    }
+    .jump-btn {
+      color: #8888aa; text-decoration: none; font-size: 12px;
+      padding: 3px 10px; border-radius: 3px; border: 1px solid #2a2a3e;
+      white-space: nowrap; transition: all 0.15s;
+    }
+    .jump-btn:hover { color: #e94560; border-color: #e94560; }
+
     body {
       font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
       background: #0f0f1a;
       color: #c8c8d8;
       padding: 24px;
-      font-size: 15px;      /* 全体フォントサイズUP */
+      padding-top: calc(48px + 24px); /* 固定ナビ分のオフセット */
+      font-size: 15px;
       line-height: 1.6;
     }
-    h1 { color: #e94560; margin-bottom: 4px; font-size: 1.4rem; }
-    .subtitle { color: #9090b8; margin-bottom: 20px; font-size: 13px; }
     h2 { color: #a0a0cc; margin-bottom: 12px; font-size: 1rem; border-bottom: 1px solid #1e1e30; padding-bottom: 5px; }
     .h2-note { color: #7777aa; font-weight: normal; font-size: 12px; }
-    section { margin-bottom: 32px; }
-
-    /* Tabs */
-    .tabs { display: flex; gap: 4px; margin-bottom: 24px; }
-    .tab-btn {
-      padding: 7px 18px; cursor: pointer;
-      background: #1a1a2e; border: 1px solid #2a2a3e; color: #8888aa;
-      border-radius: 4px; font-family: inherit; font-size: 14px;
-      transition: all 0.15s;
+    section {
+      margin-bottom: 48px;
+      scroll-margin-top: 60px; /* 固定ナビ高さ + 余白 */
     }
-    .tab-btn.active { background: #e94560; color: #fff; border-color: #e94560; }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
 
     /* Params grid */
     .params-grid {
@@ -130,17 +140,18 @@
   </style>
 </head>
 <body>
-<h1>🔬 Petri Dev Tools</h1>
-<p class="subtitle">ゲームを起動せずにバランスを確認・菌データを編集するための開発ツール</p>
 
-<div class="tabs">
-  <button class="tab-btn active" data-tab="sim">シミュレーター</button>
-  <button class="tab-btn" data-tab="csv">菌データ CSV</button>
-</div>
+<!-- 固定ナビ -->
+<nav class="jump-nav">
+  <span class="jump-nav-title">🔬 Petri Dev Tools</span>
+  <a class="jump-btn" href="#section-params">バランスパラメータ</a>
+  <a class="jump-btn" href="#section-simresult">シミュレーション結果</a>
+  <a class="jump-btn" href="#section-bacteria">菌データ一覧</a>
+  <a class="jump-btn" href="#section-import">CSV インポート</a>
+</nav>
 
 <!-- ===================== Simulator ===================== -->
-<div id="sim" class="tab-panel active">
-  <section>
+  <section id="section-params">
     <h2>バランスパラメータ</h2>
     <div class="params-grid" id="paramsGrid"></div>
     <div class="btn-row">
@@ -149,7 +160,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="section-simresult">
     <h2>
       シミュレーション結果
       <span class="h2-note">（アップグレードなし・培養地 L0 のベースライン）</span>
@@ -176,11 +187,9 @@
       <b>不一致環境</b> — 温度・pH の両方を逆にした最悪ケース（例: 低温/酸性 → 高温/アルカリ性）。
     </p>
   </section>
-</div>
 
-<!-- ===================== CSV tab ===================== -->
-<div id="csv" class="tab-panel">
-  <section>
+<!-- ===================== CSV ===================== -->
+  <section id="section-bacteria">
     <h2>菌データ一覧</h2>
     <div class="btn-row" style="margin-bottom:12px">
       <button id="copyCSVBtn">CSV をクリップボードにコピー</button>
@@ -234,7 +243,7 @@
     <p class="note">Google Sheets に貼り付けて編集 → ファイル ＞ ダウンロード ＞ CSV で書き出し → 下のインポートで取り込む</p>
   </section>
 
-  <section>
+  <section id="section-import">
     <h2>CSV インポート</h2>
     <textarea id="csvImport" placeholder="id,name,description,...&#10;kin_001,コロニン,..."></textarea>
     <div class="btn-row">
@@ -243,7 +252,6 @@
     </div>
     <div id="importStatus" class="status" style="display:none"></div>
   </section>
-</div>
 
 <!-- ===================== Script ===================== -->
 <script type="module">
@@ -270,15 +278,6 @@ async function init() {
   renderSimTable(bacteriaList);
   renderBacteriaTable(bacteriaList);
 }
-
-// ── Tabs ───────────────────────────────────────────────────────────
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const id = btn.dataset.tab;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === id));
-  });
-});
 
 // ── Params form ────────────────────────────────────────────────────
 const PARAM_DEFS = [
