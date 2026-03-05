@@ -5,7 +5,7 @@
  */
 
 import { getBalanceConfig, getGrowthDivisor, getBaseCapacity, getEnvMatchBonus, getHarvestAmounts } from "./balanceManager.js";
-import { calcEnvironmentMultiplier, calcDensityFactor, calcEquilibriumPoint } from "./petriDish.js";
+import { calcEnvironmentMultiplier, calcEquilibriumPoint } from "./petriDish.js";
 
 /**
  * 菌ごとの容量到達時間をシミュレーション
@@ -21,41 +21,38 @@ function simulateGrowth(bacteria, capacity, envBonus, mediumMultiplier, optimalE
   const dishEnv = optimalEnv ? bacteria.environment : { temperature: "medium", ph: "neutral" };
   const envMul = calcEnvironmentMultiplier(bacteria.environment, dishEnv, bacteria.stats.adaptability, envBonus);
   const effectiveGrowth = bacteria.stats.growth * envMul * mediumMultiplier;
-  const growthPerTick = effectiveGrowth / divisor;
-  const deathRate = bacteria.stats.deathRate || 0;
-  const deathPerTick = deathRate / divisor;
+  const vitality = bacteria.stats.vitality ?? 50;
 
-  let count = 10; // 初期配置数
-  let time = 0;
-  let halfTime = -1;
-  let peakGps = 0;
-  let equilibriumTime = -1;
-  const maxTime = 7200; // 最大2時間
+  // 新モデル: count(t) = eq - (eq - count₀) × exp(-λt)
+  const eqPoint = calcEquilibriumPoint(vitality, capacity);
+  const lambda = (effectiveGrowth * effectiveGrowth) / divisor;
 
-  // 理論均衡点
-  const eqPoint = calcEquilibriumPoint(effectiveGrowth, deathRate, capacity);
+  // 解析解で各到達時間を計算
+  // 90%到達時間: t = ln((eq - count₀) / (eq - 0.9 × eq)) / lambda = ln(10 × (eq - count₀) / eq) / lambda
+  const count0 = 10;
+  const halfTarget = eqPoint * 0.5;
+  const ninetyTarget = eqPoint * 0.9;
 
-  while (count < capacity && time < maxTime) {
-    const df = calcDensityFactor(count, capacity);
-    const density = count / capacity;
-    const gps = count * growthPerTick * df;
-    const dps = deathRate > 0 ? Math.max(count >= 10 ? 0.01 : 0, count * deathPerTick * density) : 0;
-    const netGps = gps - dps;
-    if (gps > peakGps) peakGps = gps;
-    count += netGps;
-    if (count >= capacity * 0.5 && halfTime < 0) halfTime = time;
-    // 均衡点到達判定（理論値の95%以上かつネット増殖が十分小さい）
-    if (equilibriumTime < 0 && eqPoint > 0 && count >= eqPoint * 0.95) equilibriumTime = time;
-    if (count <= 0) { count = 0; break; }
-    time++;
+  let equilibriumTime = Infinity;
+  let halfTime = Infinity;
+
+  if (lambda > 0 && eqPoint > count0) {
+    // t = -ln((eq - target) / (eq - count₀)) / lambda
+    if (halfTarget > count0) {
+      halfTime = Math.round(-Math.log((eqPoint - halfTarget) / (eqPoint - count0)) / lambda);
+    }
+    equilibriumTime = Math.round(-Math.log((eqPoint - ninetyTarget) / (eqPoint - count0)) / lambda);
   }
 
+  // ピーク増殖速度（count=0付近のλ×eq）
+  const peakGps = lambda * eqPoint;
+
   return {
-    timeToCapacity: time >= maxTime ? Infinity : time,
-    halfTime: halfTime < 0 ? Infinity : halfTime,
+    timeToCapacity: Infinity, // 新モデルでは容量100%到達はない（均衡点が上限）
+    halfTime,
     peakGrowthPerSec: peakGps,
     equilibriumPoint: eqPoint,
-    equilibriumTime: equilibriumTime < 0 ? Infinity : equilibriumTime,
+    equilibriumTime,
   };
 }
 
@@ -88,15 +85,14 @@ export function debugBalance(bacteriaList, state) {
     return {
       "菌名": b.name,
       "growth": b.stats.growth,
-      "deathRate": b.stats.deathRate || 0,
+      "vitality": b.stats.vitality ?? 50,
       "均衡点": Math.floor(optimal.equilibriumPoint),
       "均衡到達(秒)": fmt(optimal.equilibriumTime),
-      "最適(秒)": fmt(optimal.timeToCapacity),
-      "最適(分)": fmtMin(optimal.timeToCapacity),
+      "均衡到達(分)": fmtMin(optimal.equilibriumTime),
       "50%到達(秒)": fmt(optimal.halfTime),
       "ピーク増殖/秒": optimal.peakGrowthPerSec.toFixed(2),
-      "非最適(秒)": fmt(normal.timeToCapacity),
-      "非最適(分)": fmtMin(normal.timeToCapacity),
+      "非最適均衡点": Math.floor(normal.equilibriumPoint),
+      "非最適均衡到達(分)": fmtMin(normal.equilibriumTime),
     };
   });
   console.table(growthTable);

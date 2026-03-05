@@ -4,7 +4,7 @@
  */
 
 import { createInitialState, getPetriDishCapacity, getEnvironmentBonus, getMediumQualityMultiplier, addToStock, getBoostedBacteria } from "../engine/gameState.js";
-import { calcEffectiveGrowth, calcGrowthEfficiency, calcNetGrowthPerSecond, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
+import { calcEffectiveGrowth, calcGrowthEfficiency, calcNetGrowthPerSecond, calcEquilibriumPoint, clearDish, harvest, setEnvironment } from "../engine/petriDish.js";
 import { calcDeliveryIncome, calcUnitPrice, deliver } from "../engine/economy.js";
 import { getAllUpgradeInfo, buyUpgrade, buyBacteria, getAvailableBacteria } from "../engine/shop.js";
 import { saveGame, loadGame } from "../engine/saveLoad.js";
@@ -12,10 +12,10 @@ import { GameLoop } from "../engine/gameLoop.js";
 import { PetriRenderer } from "../renderer/petriRenderer.js";
 import { getDishEnvironment, unlockDishType, changeDishType } from "../engine/dishTypes.js";
 import { getBacteriaRatings, formatEnvironment } from "../engine/bacteriaRating.js";
-import { completeQuest, getQuestRemainingTime, updateActiveQuests } from "../engine/quest.js";
+import { completeQuest, getQuestRemainingTime, getRoundRemainingTime, updateActiveQuests } from "../engine/quest.js";
 import { setBalanceConfig, getHarvestAmounts } from "../engine/balanceManager.js";
 import { debugBalance } from "../engine/debugBalance.js";
-import { addExp, generateRewardChoices, applyReward, getExpToNextLevel, getTotalExpForLevel } from "../engine/levelUp.js";
+import { addExp, generateRewardChoices, applyReward, getExpToNextLevel, getTotalExpForLevel, getMilestoneReward } from "../engine/levelUp.js";
 
 // === 定数 ===
 const CANVAS_SIZE = 300;
@@ -28,14 +28,28 @@ const ENV_LABELS = {
   ph: { acidic: "酸性", neutral: "中性", alkaline: "アルカリ性" },
 };
 
-// 環境バッジSVGファイルマッピング（design/Components のSVGをgame/assets/envbadgesにコピー済み）
-const ENV_BADGE_SVGS = {
-  temperature: { low: "env-low.svg", medium: "env-medium.svg", high: "env-high.svg" },
-  ph: { acidic: "env-acidic.svg", neutral: "env-neutral.svg", alkaline: "env-alkaline.svg" },
+// 環境アイコンSVG（design/Icons の単体アイコンをインライン化、currentColorで色制御）
+const ENV_ICON_SVGS = {
+  temperature: {
+    low:    `<svg width="24" height="12" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4.5" y="0.5" width="3" height="11" rx="1.5" stroke="currentColor"/><rect x="10.5" y="3.5" width="3" height="8" rx="1.5" stroke="currentColor"/><rect x="16.5" y="6.5" width="3" height="5" rx="1.5" fill="currentColor" stroke="currentColor"/></svg>`,
+    medium: `<svg width="24" height="12" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4.5" y="0.5" width="3" height="11" rx="1.5" stroke="currentColor"/><rect x="10.5" y="3.5" width="3" height="8" rx="1.5" fill="currentColor" stroke="currentColor"/><rect x="16.5" y="6.5" width="3" height="5" rx="1.5" stroke="currentColor"/></svg>`,
+    high:   `<svg width="24" height="12" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4.5" y="0.5" width="3" height="11" rx="1.5" fill="currentColor" stroke="currentColor"/><rect x="10.5" y="3.5" width="3" height="8" rx="1.5" stroke="currentColor"/><rect x="16.5" y="6.5" width="3" height="5" rx="1.5" stroke="currentColor"/></svg>`,
+  },
+  ph: {
+    acidic:   `<svg width="24" height="12" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 6C4 4.89543 4.89543 4 6 4H10V8H6C4.89543 8 4 7.10457 4 6V6Z" fill="currentColor" stroke="currentColor"/><rect x="10" y="4" width="5" height="4" stroke="currentColor"/><path d="M15 4H18C19.1046 4 20 4.89543 20 6V6C20 7.10457 19.1046 8 18 8H15V4Z" stroke="currentColor"/></svg>`,
+    neutral:  `<svg width="24" height="12" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 6C4 4.89543 4.89543 4 6 4H9V8H6C4.89543 8 4 7.10457 4 6V6Z" stroke="currentColor"/><rect x="9" y="4" width="6" height="4" fill="currentColor" stroke="currentColor"/><path d="M15 4H18C19.1046 4 20 4.89543 20 6V6C20 7.10457 19.1046 8 18 8H15V4Z" stroke="currentColor"/></svg>`,
+    alkaline: `<svg width="24" height="12" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 6C20 4.89543 19.1046 4 18 4H14V8H18C19.1046 8 20 7.10457 20 6V6Z" fill="currentColor" stroke="currentColor"/><rect width="5" height="4" transform="matrix(-1 0 0 1 14 4)" stroke="currentColor"/><path d="M9 4H6C4.89543 4 4 4.89543 4 6V6C4 7.10457 4.89543 8 6 8H9V4Z" stroke="currentColor"/></svg>`,
+  },
 };
 
 const TEMP_VALUES = ["low", "medium", "high"];
 const PH_VALUES = ["acidic", "neutral", "alkaline"];
+
+/** 環境値の距離を計算（0=一致, 1=隣接, 2=対角） */
+function getEnvDistance(type, a, b) {
+  const order = type === "temperature" ? TEMP_VALUES : PH_VALUES;
+  return Math.abs(order.indexOf(a) - order.indexOf(b));
+}
 
 // 依頼グリッドのスロット数（常に4枠表示）
 const QUEST_GRID_SLOTS = 4;
@@ -153,8 +167,8 @@ let gameLoop;
 let renderer = null;
 let selectedDishIndex = 0;
 let currentPanel = "lab"; // "lab" | "storage" | "shop"
-let currentStorageTab = "stock"; // "stock" | "quest"
 let currentShopTab = "upgrade"; // "upgrade" | "bacteria" | "custom"
+let questModalOpen = false;
 
 // スワイプ状態
 let swipeStartX = 0;
@@ -206,15 +220,25 @@ function formatGrowthRate(gps) {
   return gps.toFixed(2);
 }
 
-/** 環境バッジHTMLを生成（デザインSVG画像を使用） */
-function renderEnvBadge(type, value) {
-  const svgFile = ENV_BADGE_SVGS[type]?.[value];
+/**
+ * 環境バッジHTMLを生成（ラベル + インラインSVGアイコン構成）
+ * アイコン部分のみ matchDist に応じた色を適用する
+ * @param {string} type - "temperature" | "ph"
+ * @param {string} value - 環境値
+ * @param {number|null} matchDist - 菌の適性との距離（0=緑, 1=白, 2=赤）。nullは色なし
+ */
+function renderEnvBadge(type, value, matchDist = null, bacteriaColor = null) {
   const label = ENV_LABELS[type][value] || value;
-  if (svgFile) {
-    return `<img src="assets/envbadges/${svgFile}" class="env-badge-img" alt="${label}" width="75" height="20">`;
+  const iconSvg = ENV_ICON_SVGS[type]?.[value] || "";
+  let wrapClass = "env-badge-wrap";
+  let styleAttr = "";
+  if (matchDist === 0 && bacteriaColor) {
+    wrapClass += " env-match-optimal";
+    styleAttr = ` style="--badge-color:${bacteriaColor}"`;
+  } else if (matchDist === 2) {
+    wrapClass += " env-match-red";
   }
-  // SVGが見つからない場合のフォールバック
-  return `<span class="env-badge-img" style="font-size:0.72rem;font-weight:700">${label}</span>`;
+  return `<div class="${wrapClass}"${styleAttr}><span class="env-badge-label">${label}</span><span class="env-badge-icon">${iconSvg}</span></div>`;
 }
 
 /** petriRenderer の seededRandom と同じアルゴリズム（形状を決定論的に取得するため） */
@@ -362,7 +386,6 @@ async function init() {
   renderDishIndicator();
   setupSwipe();
   setupNavigation();
-  setupStorageTabs();
   setupShopTabs();
   setupActionModals();
   updateHeader();
@@ -381,9 +404,8 @@ function onTick() {
   updateHeader();
   if (currentPanel === "lab") {
     updateCurrentSlide();
-  } else if (currentPanel === "storage" && currentStorageTab === "quest") {
-    renderQuestTab();
   }
+  if (questModalOpen) renderQuestModal();
   const dish = state.petriDishes[selectedDishIndex];
   if (dish && renderer) {
     const b = dish.bacteriaId ? bacteriaMap[dish.bacteriaId] : null;
@@ -439,35 +461,12 @@ function switchPanel(panel) {
     buildDishSlides();
     renderDishIndicator();
   } else if (panel === "storage") {
-    if (currentStorageTab === "stock") renderStockTab();
-    else renderQuestTab();
+    renderStockTab();
   } else if (panel === "shop") {
     renderShopPanel();
   }
 }
 
-// === 検体室: サブタブ ===
-function setupStorageTabs() {
-  // data-tab 属性を持つタブのみ対象（ショップタブと区別）
-  document.querySelectorAll("[data-tab]").forEach(tab => {
-    tab.addEventListener("click", () => {
-      const target = tab.dataset.tab;
-      currentStorageTab = target;
-
-      document.querySelectorAll("[data-tab]").forEach(t => {
-        t.classList.toggle("storage-tab--active", t.dataset.tab === target);
-      });
-
-      const stockEl = document.getElementById("storageStockContent");
-      const questEl = document.getElementById("storageQuestContent");
-      stockEl.style.display = target === "stock" ? "flex" : "none";
-      questEl.style.display = target === "quest" ? "flex" : "none";
-
-      if (target === "stock") renderStockTab();
-      else renderQuestTab();
-    });
-  });
-}
 
 function setupShopTabs() {
   document.querySelectorAll("[data-shop-tab]").forEach(tab => {
@@ -521,9 +520,22 @@ function renderStockTab() {
   });
 }
 
-// === 検体室: 依頼タブ ===
-function renderQuestTab() {
-  const container = document.getElementById("storageQuestContent");
+// === モーダル: 依頼 ===
+function openQuestModal() {
+  questModalOpen = true;
+  document.getElementById("questModal").classList.add("visible");
+  renderQuestModal();
+}
+
+function closeQuestModal() {
+  questModalOpen = false;
+  document.getElementById("questModal").classList.remove("visible");
+}
+
+function renderQuestModal() {
+  const container = document.getElementById("questModalContent");
+  if (!container) return;
+
   const level = state.player.labLevel || 1;
   const exp = state.player.exp || 0;
   const currentLevelExp = getTotalExpForLevel(level);
@@ -534,8 +546,11 @@ function renderQuestTab() {
   const quests = state.activeQuests || [];
   const now = Date.now();
 
-  // 4スロット分描画
-  const slots = [];
+  const nextMilestone = getMilestoneReward(level + 1);
+  const nextRewardText = nextMilestone ? nextMilestone.label : "ランダム報酬（2択）";
+
+  // 依頼リスト（縦積み）
+  let questRows = "";
   for (let i = 0; i < QUEST_GRID_SLOTS; i++) {
     const q = quests[i] || null;
     if (q) {
@@ -546,45 +561,33 @@ function renderQuestTab() {
       const stock = state.stock[q.bacteriaId] || 0;
       const available = Math.max(0, stock - 10);
       const canComplete = available >= q.requiredAmount;
-      const afterStock = Math.floor(stock - q.requiredAmount);
-      const diff = -q.requiredAmount;
       const bColor = bacteriaMap[q.bacteriaId]?.color || "#fff";
-      slots.push(`
-        <div class="quest-card">
-          <div class="quest-card-top">
+      questRows += `
+        <div class="quest-list-item">
+          <div class="quest-list-item-left">
             ${renderBacteriaMiniDish(bColor, "quest-card-dot", q.bacteriaId)}
-            <div class="quest-card-info">
-              <div class="quest-card-title">${q.bacteriaName}の納品</div>
-              <div class="quest-card-title"><span class="quest-card-amount">${formatNumber(q.requiredAmount)}</span><span class="quest-card-amount-unit">個</span></div>
-              <div class="quest-card-reward">報酬 ${formatNumber(q.reward)}EXP</div>
-              <div class="quest-card-timer">残り ${timeStr}</div>
+            <div class="quest-list-item-info">
+              <div class="quest-list-item-title">${q.bacteriaName}の納品</div>
+              <div class="quest-list-item-sub">${formatNumber(q.requiredAmount)}個 ／ 報酬 ${formatNumber(q.reward)}EXP ／ 残り ${timeStr}</div>
             </div>
           </div>
-          <div class="quest-card-divider"></div>
-          <div class="quest-card-bottom">
-            <span class="quest-card-after">納品後 ${formatNumber(Math.max(0, afterStock))}(${diff})</span>
-            <button class="quest-card-deliver-btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
-          </div>
+          <button class="quest-list-deliver-btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
         </div>
-      `);
+      `;
     } else {
-      // アクティブ依頼の最短残り時間を「次の依頼」として表示
-      const activeList = quests.filter(Boolean);
+      const roundMs = getRoundRemainingTime(state, now);
       let emptyTimerStr = "--:--";
-      if (activeList.length > 0) {
-        const soonestMs = Math.min(...activeList.map(aq => getQuestRemainingTime(aq, now)));
-        const em = Math.floor(soonestMs / 60000);
-        const es = Math.floor((soonestMs % 60000) / 1000);
+      if (roundMs > 0) {
+        const em = Math.floor(roundMs / 60000);
+        const es = Math.floor((roundMs % 60000) / 1000);
         emptyTimerStr = `${em}:${String(es).padStart(2, "0")}`;
       }
-      slots.push(`
-        <div class="quest-card quest-card--empty">
-          <div class="quest-card-empty">
-            <div class="quest-card-empty-label">依頼はありません</div>
-            <div class="quest-card-empty-timer">次の依頼 ${emptyTimerStr}</div>
-          </div>
+      questRows += `
+        <div class="quest-list-item quest-list-item--empty">
+          <span class="quest-list-empty-label">依頼なし</span>
+          <span class="quest-list-empty-timer">次のラウンド ${emptyTimerStr}</span>
         </div>
-      `);
+      `;
     }
   }
 
@@ -598,9 +601,10 @@ function renderQuestTab() {
         <div class="quest-lv-bar" style="width:${pct}%"></div>
       </div>
       <div class="quest-lv-next">次のレベルまで ${formatNumber(Math.max(0, nextLevelExp - progress))}</div>
+      <div class="quest-lv-next-reward">Lv${level + 1} 報酬: ${nextRewardText}</div>
     </div>
-    <div class="quest-grid">
-      ${slots.join("")}
+    <div class="quest-list">
+      ${questRows}
     </div>
   `;
 
@@ -613,8 +617,9 @@ function renderQuestTab() {
       if (result.success) {
         saveGame(state);
         updateHeader();
-        renderQuestTab();
+        renderQuestModal();
         if (result.levelsGained && result.levelsGained.length > 0) {
+          closeQuestModal();
           showLevelUpModal(result.levelsGained);
         }
       }
@@ -630,15 +635,31 @@ function renderShopPanel() {
   if (currentShopTab === "upgrade") {
     // --- アップグレードタブ: 設備強化 + シャーレ種類の解放 ---
     const upgrades = getAllUpgradeInfo(state);
+    // 解禁済みと未解禁に分けて、未解禁は解禁レベル順に並べる
+    const unlockedUpgrades = upgrades.filter(u => u.id !== "microscope" && !u.locked);
+    const lockedUpgrades = upgrades
+      .filter(u => u.id !== "microscope" && u.locked)
+      .sort((a, b) => a.unlockLevel - b.unlockLevel);
     html += `<div class="shop-section-title">設備強化</div>`;
-    for (const u of upgrades) {
-      if (u.isMaxed) {
+    for (const u of [...unlockedUpgrades, ...lockedUpgrades]) {
+      if (u.locked) {
+        html += `
+          <div class="shop-card shop-card--locked">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${u.name}</span>
+              </div>
+              <div class="shop-card-desc">${u.description}</div>
+            </div>
+            <span class="shop-card-lock-label">Lv ${u.unlockLevel} で解禁</span>
+          </div>`;
+      } else if (u.isMaxed) {
         html += `
           <div class="shop-card">
             <div class="shop-card-info">
               <div class="shop-card-name-row">
                 <span class="shop-card-name">${u.name}</span>
-                <span class="shop-card-level">Lv ${u.currentLevel}</span>
+                <span class="shop-card-level">RANK ${u.currentLevel}</span>
                 <span class="shop-card-maxed">MAX</span>
               </div>
               <div class="shop-card-desc">${u.description}</div>
@@ -650,7 +671,7 @@ function renderShopPanel() {
             <div class="shop-card-info">
               <div class="shop-card-name-row">
                 <span class="shop-card-name">${u.name}</span>
-                <span class="shop-card-level">Lv ${u.currentLevel}</span>
+                <span class="shop-card-level">RANK ${u.currentLevel}</span>
               </div>
               <div class="shop-card-desc">${u.description}</div>
             </div>
@@ -664,10 +685,12 @@ function renderShopPanel() {
 
     // シャーレ種類の解放
     const unlocked = state.unlockedDishTypes || [];
+    const labLevel = state.player?.labLevel || 1;
     let dishTypeSection = "";
     for (const dt of dishTypeList) {
       if (dt.goldCost <= 0) continue;
       const isUnlocked = unlocked.includes(dt.id);
+      const isDishLocked = (dt.unlockLevel || 1) > labLevel;
       if (isUnlocked) {
         dishTypeSection += `
           <div class="shop-card">
@@ -678,6 +701,17 @@ function renderShopPanel() {
               </div>
               <div class="shop-card-desc">${dt.description}</div>
             </div>
+          </div>`;
+      } else if (isDishLocked) {
+        dishTypeSection += `
+          <div class="shop-card shop-card--locked">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${dt.name}</span>
+              </div>
+              <div class="shop-card-desc">${dt.description}</div>
+            </div>
+            <span class="shop-card-lock-label">Lv ${dt.unlockLevel} で解禁</span>
           </div>`;
       } else {
         const canUnlock = state.player.money >= dt.goldCost;
@@ -702,14 +736,27 @@ function renderShopPanel() {
 
   } else if (currentShopTab === "bacteria") {
     // --- 菌タブ: 菌の購入 ---
-    const available = getAvailableBacteria(bacteriaList, state);
+    const allBacteria = getAvailableBacteria(bacteriaList, state);
+    // 解禁済みを先、未解禁は解禁レベル順に並べる
+    const unlockedBacteria = allBacteria.filter(b => !b.locked);
+    const lockedBacteria = allBacteria
+      .filter(b => b.locked)
+      .sort((a, b) => (a.unlockLevel || 1) - (b.unlockLevel || 1));
+    const available = [...unlockedBacteria, ...lockedBacteria];
     if (available.length === 0) {
       html += `<div class="stock-empty">購入可能な菌はありません。</div>`;
     } else {
       html += `<div class="shop-section-title">菌の購入</div>`;
       for (const b of available) {
-        const ratings = getBacteriaRatings(b);
-        html += `
+        if (b.locked) {
+          html += `
+          <div class="shop-card shop-card--locked">
+            ${renderBacteriaMiniDish(b.color, "bacteria-mini-dish", b.id)}
+            <span class="shop-card-lock-label">Lv ${b.unlockLevel} で解禁</span>
+          </div>`;
+        } else {
+          const ratings = getBacteriaRatings(b);
+          html += `
           <div class="shop-card">
             ${renderBacteriaMiniDish(b.color, "bacteria-mini-dish", b.id)}
             <div class="shop-card-info" style="margin-left:12px">
@@ -724,6 +771,7 @@ function renderShopPanel() {
               <button class="shop-card-buy-btn" data-buy-bacteria="${b.id}" ${b.canBuy ? "" : "disabled"}>購入</button>
             </div>
           </div>`;
+        }
       }
     }
 
@@ -737,7 +785,7 @@ function renderShopPanel() {
       const isActive = activeColorId === color.id;
       if (isOwned) {
         html += `
-          <div class="shop-card">
+          <div class="shop-card" data-set-color="${color.id}" style="cursor:pointer">
             <div class="color-swatch" style="background:${color.swatchColor}"></div>
             <div class="shop-card-info" style="margin-left:12px">
               <div class="shop-card-name-row">
@@ -746,7 +794,7 @@ function renderShopPanel() {
               </div>
               <div class="shop-card-desc">${color.desc}</div>
             </div>
-            <button class="shop-radio-btn ${isActive ? "shop-radio-btn--active" : ""}" data-set-color="${color.id}">
+            <button class="shop-radio-btn ${isActive ? "shop-radio-btn--active" : ""}" tabindex="-1">
               ${isActive ? "◉" : "○"}
             </button>
           </div>`;
@@ -806,7 +854,7 @@ function renderShopPanel() {
         saveGame(state);
         updateHeader();
         renderShopPanel();
-        if (currentPanel === "storage" && currentStorageTab === "stock") renderStockTab();
+        if (currentPanel === "storage") renderStockTab();
       }
     });
   });
@@ -919,11 +967,19 @@ function renderSlideContent(slide, index) {
   const fillPct = Math.min(100, (dish.count / capacity) * 100);
   const ratings = getBacteriaRatings(baseBacteria);
   const stockCount = state.stock[dish.bacteriaId] || 0;
+  const phDist = getEnvDistance("ph", baseBacteria.environment?.ph || "neutral", dishEnvPh);
+  const tempDist = getEnvDistance("temperature", baseBacteria.environment?.temperature || "medium", dishEnvTemp);
+  const bacteriaColor = baseBacteria.color || "rgba(255,255,255,0.5)";
+  const vitality0 = baseBacteria.stats?.vitality ?? 50;
+  const initialOverlayOpacity = (() => {
+    const eq = calcEquilibriumPoint(vitality0, capacity);
+    return eq > 0 ? Math.min(1, dish.count / eq) : 0;
+  })();
 
   slide.innerHTML = `
     <div class="dish-header-info">
       <div class="dish-bacteria-name">${baseBacteria?.name || "不明"}</div>
-      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　生命 <span class="stat-val">${ratings.vitality}</span>　単価 <span class="stat-val">${ratings.productivity}</span>　所持 <span class="stat-val">${formatNumber(Math.floor(stockCount))}</span></div>
+      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　生命 <span class="stat-val">${ratings.vitality}</span>　単価 <span class="stat-val">${ratings.productivity}</span></div>
     </div>
 
     <div class="dish-nav">
@@ -940,17 +996,24 @@ function renderSlideContent(slide, index) {
       <div class="dish-status-left">
         <div class="dish-env-label">現在の環境</div>
         <div class="dish-env-badges" data-env-badges-dish="${index}">
-          ${renderEnvBadge("ph", dishEnvPh)}
-          ${renderEnvBadge("temperature", dishEnvTemp)}
+          ${renderEnvBadge("ph", dishEnvPh, phDist, bacteriaColor)}
+          ${renderEnvBadge("temperature", dishEnvTemp, tempDist, bacteriaColor)}
         </div>
       </div>
       <div class="dish-status-right">
         <div class="dish-capacity" data-cap-dish="${index}">シャーレ上限：${formatNumber(capacity)}</div>
-        <div class="dish-count" data-count-dish="${index}">${formatNumber(Math.floor(dish.count))}<span class="dish-count-unit">個</span></div>
-        <div class="dish-progress-bar"><div class="dish-progress-fill" data-progress-dish="${index}" style="width:${fillPct}%"></div></div>
+        <div class="dish-count-row">
+          <button class="dish-equilibrium-warn" data-warn-dish="${index}" style="display:none" aria-label="均衡点到達">⚠️</button>
+          <div class="dish-count" data-count-dish="${index}">${formatNumber(Math.floor(dish.count))}<span class="dish-count-unit">個</span></div>
+        </div>
+        <div class="dish-progress-bar" style="background:color-mix(in srgb, ${bacteriaColor} 20%, transparent)">
+          <div class="dish-progress-fill" data-progress-dish="${index}" style="width:${fillPct}%">
+            <div class="dish-progress-overlay" data-overlay-dish="${index}" style="background:${bacteriaColor}; opacity:${initialOverlayOpacity};"></div>
+          </div>
+        </div>
         <div class="dish-count-sub">
-          <span class="dish-efficiency" data-eff-dish="${index}"></span>
-          <span class="dish-growth-rate" data-rate-dish="${index}"></span>
+          <span class="dish-efficiency" data-eff-dish="${index}">増殖効率<strong>—%</strong></span>
+          <span class="dish-growth-rate" data-rate-dish="${index}">—</span>
         </div>
       </div>
     </div>
@@ -959,16 +1022,25 @@ function renderSlideContent(slide, index) {
 
     <div class="dish-button-row">
       <div class="dish-button-col">
+        <div class="dish-stock-bar">
+          <span class="dish-stock-label">ストック</span>
+          <span class="dish-stock-num" data-stock-dish="${index}">${formatNumber(Math.floor(stockCount))}</span>
+          <span class="dish-stock-unit">個</span>
+        </div>
+        <button class="btn--pill btn--pill-sell" data-action="sell" data-dish="${index}">
+          <img class="pill-icon-img" src="assets/Icons/money.svg" alt="" width="16" height="16">
+          <span class="pill-text">売却</span>
+        </button>
+        <button class="btn--pill" data-action="change" data-dish="${index}">
+          <img class="pill-icon-img" src="assets/Icons/exchange.svg" alt="" width="16" height="16">
+          <span class="pill-text">菌の入れ替え</span>
+        </button>
         ${autoOwned ? `
           <button class="btn--pill ${autoOn ? "active" : ""}" data-action="toggle-auto" data-dish="${index}">
             <img class="pill-icon-img" src="assets/Icons/check.svg" alt="" width="16" height="16">
             <span class="pill-text">${autoOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/分</span></span>
           </button>
         ` : ""}
-        <button class="btn--pill" data-action="change" data-dish="${index}">
-          <img class="pill-icon-img" src="assets/Icons/exchange.svg" alt="" width="16" height="16">
-          <span class="pill-text">菌の入れ替え</span>
-        </button>
       </div>
       <button class="btn--harvest-lg" data-action="harvest" data-dish="${index}">
         <span class="harvest-main">
@@ -988,6 +1060,14 @@ function renderSlideContent(slide, index) {
   }
 
   updateSlideInfo(index);
+
+  const sellBtn = slide.querySelector("[data-action='sell']");
+  if (sellBtn) {
+    sellBtn.addEventListener("click", () => {
+      const bacteriaId = state.petriDishes[index]?.bacteriaId;
+      if (bacteriaId) openSellModal(bacteriaId);
+    });
+  }
 
   slide.querySelector("[data-action='change']").addEventListener("click", () => {
     selectedDishIndex = index;
@@ -1084,28 +1164,126 @@ function updateSlideInfo(index) {
   const rateEl = document.querySelector(`[data-rate-dish="${index}"]`);
   const progressEl = document.querySelector(`[data-progress-dish="${index}"]`);
   const effEl = document.querySelector(`[data-eff-dish="${index}"]`);
+  const stockEl = document.querySelector(`[data-stock-dish="${index}"]`);
+  const envBadgesEl = document.querySelector(`[data-env-badges-dish="${index}"]`);
+  const overlayEl = document.querySelector(`[data-overlay-dish="${index}"]`);
+  const warnEl = document.querySelector(`[data-warn-dish="${index}"]`);
 
   if (countEl) {
     countEl.innerHTML = `${formatNumber(Math.floor(dish.count))}<span class="dish-count-unit">個</span>`;
+  }
+  if (stockEl) {
+    stockEl.textContent = formatNumber(Math.floor(state.stock[dish.bacteriaId] || 0));
   }
   if (progressEl) {
     const fillPct = Math.min(100, (dish.count / capacity) * 100);
     progressEl.style.width = `${fillPct}%`;
   }
 
-  const effGrowth = calcEffectiveGrowth(bacteria, dishEnv, envBonus, mediumMultiplier);
-  const deathRate = bacteria.stats.deathRate || 0;
+  // 環境距離を計算（バッジ色・効率色に共用）
+  const phDist = getEnvDistance("ph", baseBacteria.environment?.ph || "neutral", dishEnv.ph);
+  const tempDist = getEnvDistance("temperature", baseBacteria.environment?.temperature || "medium", dishEnv.temperature);
 
+  // 環境バッジを再レンダリング（環境変更時にも色が正しく更新される）
+  const bacteriaColorU = baseBacteria.color || "rgba(255,255,255,0.5)";
+  if (envBadgesEl) {
+    envBadgesEl.innerHTML =
+      renderEnvBadge("ph", dishEnv.ph, phDist, bacteriaColorU) +
+      renderEnvBadge("temperature", dishEnv.temperature, tempDist, bacteriaColorU);
+  }
+
+  const effGrowth = calcEffectiveGrowth(bacteria, dishEnv, envBonus, mediumMultiplier);
+  const vitality = bacteria.stats.vitality ?? 50;
+
+  // プログレスバーの菌色オーバーレイ（均衡点に近づくほど不透明に）
+  if (overlayEl) {
+    const equilibrium = calcEquilibriumPoint(vitality, capacity);
+    const overlayOpacity = equilibrium > 0 ? Math.min(1, dish.count / equilibrium) : 0;
+    overlayEl.style.opacity = overlayOpacity;
+  }
+
+  const netGps = calcNetGrowthPerSecond(dish.count, effGrowth, vitality, capacity);
   if (rateEl) {
-    const netGps = calcNetGrowthPerSecond(dish.count, effGrowth, deathRate, capacity);
-    const sign = netGps >= 0 ? "+" : "";
-    rateEl.textContent = `${sign}${formatGrowthRate(netGps)}/秒`;
+    if (!isFinite(netGps)) {
+      rateEl.textContent = ""; // NaN/Infinity は非表示
+    } else {
+      const sign = netGps >= 0 ? "+" : "";
+      rateEl.textContent = `${sign}${formatGrowthRate(netGps)}/秒`;
+    }
+  }
+
+  // 均衡点到達アイコン: 増殖速度が+0.1未満のときに表示
+  if (warnEl) {
+    const atEquilibrium = isFinite(netGps) && netGps < 0.1;
+    warnEl.style.display = atEquilibrium ? "inline-flex" : "none";
+    if (overlayEl) overlayEl.classList.toggle("dish-progress-overlay--pulsing", atEquilibrium);
+    if (atEquilibrium && !warnEl._hintBound) {
+      warnEl._hintBound = true;
+      warnEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        showEquilibriumHint(warnEl);
+      });
+    }
   }
   if (effEl) {
-    const efficiency = calcGrowthEfficiency(bacteria, dishEnv, envBonus, mediumMultiplier, dish.count, capacity);
-    const pct = Math.round(efficiency * 100);
-    effEl.innerHTML = `増殖効率<strong>${pct}%</strong>`;
+    // 増殖効率の色: 両方一致→菌固有色, 対角不一致が1つでもある→赤, それ以外→デフォルト
+    const allGreen = phDist === 0 && tempDist === 0;
+    const anyRed = phDist === 2 || tempDist === 2;
+    effEl.className = `dish-efficiency${allGreen ? " eff-optimal" : anyRed ? " eff-red" : ""}`;
+    effEl.style.setProperty("--eff-optimal-color", bacteriaColorU);
+
+    const efficiency = calcGrowthEfficiency(bacteria, dishEnv, envBonus, mediumMultiplier);
+    if (!isFinite(efficiency)) {
+      effEl.innerHTML = `増殖効率<strong>—%</strong>`;
+    } else {
+      const pct = Math.round(efficiency * 100);
+      effEl.innerHTML = `増殖効率<strong>${pct}%</strong>`;
+    }
   }
+}
+
+// 均衡点ヒントのdismissリスナーを一元管理（複数登録を防ぐ）
+let _equilibriumHintDismiss = null;
+
+function showEquilibriumHint(triggerEl) {
+  // 同じ⚠️を再タップ → トグル閉じ
+  const existing = document.querySelector(".dish-equilibrium-hint");
+  if (existing && existing.dataset.trigger === triggerEl.dataset.warnDish) {
+    existing.remove();
+    if (_equilibriumHintDismiss) {
+      document.removeEventListener("click", _equilibriumHintDismiss);
+      _equilibriumHintDismiss = null;
+    }
+    return;
+  }
+  // 別のヒントが開いていれば閉じる
+  existing?.remove();
+  if (_equilibriumHintDismiss) {
+    document.removeEventListener("click", _equilibriumHintDismiss);
+    _equilibriumHintDismiss = null;
+  }
+
+  // シャーレ（canvas-wrapper）内に配置
+  const canvasWrapper = triggerEl.closest(".dish-slide")?.querySelector(".dish-canvas-wrapper");
+  if (!canvasWrapper) return;
+
+  const hint = document.createElement("div");
+  hint.className = "dish-equilibrium-hint";
+  hint.dataset.trigger = triggerEl.dataset.warnDish;
+  hint.textContent = "菌の増殖速度が著しく低下しています。採取でシャーレ内の個体数を削減することで増殖速度が回復します。";
+  canvasWrapper.appendChild(hint);
+
+  // バブル段階で閉じる（⚠️タップはstopPropagationで除外済み）
+  _equilibriumHintDismiss = (e) => {
+    if (hint.contains(e.target)) return;
+    hint.remove();
+    document.removeEventListener("click", _equilibriumHintDismiss);
+    _equilibriumHintDismiss = null;
+  };
+  // 同フレームのイベントを無視するため遅延登録
+  requestAnimationFrame(() => {
+    document.addEventListener("click", _equilibriumHintDismiss);
+  });
 }
 
 function updateSwiperPosition(animate = true) {
@@ -1363,6 +1541,13 @@ function renderInlineEnvControls(container, dish) {
 
 // === モーダル: 売却（スライダー） ===
 function setupActionModals() {
+  // 依頼モーダル
+  document.getElementById("headerLvBtn").addEventListener("click", openQuestModal);
+  document.getElementById("questModalClose").addEventListener("click", closeQuestModal);
+  document.getElementById("questModal").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeQuestModal();
+  });
+
   // 売却モーダル
   const sellSlider = document.getElementById("sellModalSlider");
   const sellCount = document.getElementById("sellModalCount");
@@ -1418,7 +1603,9 @@ function setupActionModals() {
     }
 
     const stockCount = state.stock[placeModalBacteriaId] || 0;
-    const placeAmount = Math.min(amount, stockCount);
+    const capacity = getPetriDishCapacity(state);
+    const maxAllowed = Math.floor(capacity * 0.25); // 容量25%上限（最低均衡保証値）
+    const placeAmount = Math.min(amount, stockCount, maxAllowed);
     if (placeAmount <= 0) { closePlaceModal(); return; }
 
     state.stock[placeModalBacteriaId] -= placeAmount;
@@ -1488,14 +1675,16 @@ function openPlaceModal(bacteriaId) {
   `;
 
   const capacity = getPetriDishCapacity(state);
+  // 配置上限 = 容量の25%（最低均衡保証値）。超えると均衡点以上の配置になりマイナス増殖スタートになるため
+  const maxAllowed = Math.floor(capacity * 0.25);
   const slider = document.getElementById("placeModalSlider");
   slider.min = 1;
-  slider.max = Math.min(maxPlace, capacity);
-  slider.value = Math.min(10, maxPlace, capacity);
+  slider.max = Math.min(maxPlace, maxAllowed);
+  slider.value = Math.min(10, maxPlace, maxAllowed);
 
   document.getElementById("placeModalCount").textContent = formatNumber(parseInt(slider.value));
   const capEl = document.getElementById("placeModalCapacity");
-  if (capEl) capEl.textContent = `容量 ${formatNumber(capacity)}`;
+  if (capEl) capEl.textContent = `上限 ${formatNumber(maxAllowed)} 個（容量の25%）`;
 
   document.getElementById("placeModal").classList.add("visible");
   document.body.style.overflow = "hidden";

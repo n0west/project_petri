@@ -14,7 +14,8 @@ const UPGRADE_LABELS = {
   microscope:        { name: "顕微鏡強化",     description: "将来: 変異率UP" },
   environmentControl:{ name: "環境制御強化",   description: "環境ボーナス +5%" },
   harvestAmount:     { name: "採取量UP",       description: "タップ採取量UP" },
-  mediumQuality:     { name: "培養地の質",     description: "増殖速度 +1%" },
+  mediumQuality:     { name: "培養地の質",     description: "増殖速度 +0.5%" },
+  autoHarvest:       { name: "自動回収システム", description: "60秒ごとに自動で採取する", initialLevel: 0 },
 };
 
 /** balanceConfigの価格情報とラベルをマージしてUPGRADE_DEFSを生成 */
@@ -28,6 +29,8 @@ function getUpgradeDefs() {
       basePrice: prices.basePrice ?? 100,
       priceMultiplier: prices.priceMultiplier ?? 2,
       maxLevel: prices.maxLevel ?? 5,
+      unlockLevel: prices.unlockLevel ?? 1,
+      priceList: prices.priceList ?? null,
     };
   }
   return defs;
@@ -43,6 +46,10 @@ function getUpgradeDefs() {
 export function getUpgradePrice(upgradeId, currentLevel) {
   const def = getUpgradeDefs()[upgradeId];
   if (!def) return Infinity;
+  // priceListがある場合は直接参照（currentLevel=1がindex=0）
+  if (def.priceList && def.priceList[currentLevel - 1] !== undefined) {
+    return def.priceList[currentLevel - 1];
+  }
   // レベル0始まりのアップグレードはcurrentLevel=0でbasePrice
   const exponent = Math.max(0, currentLevel - 1);
   return Math.floor(def.basePrice * Math.pow(def.priceMultiplier, exponent));
@@ -58,6 +65,10 @@ export function getUpgradeInfo(upgradeId, state) {
   const def = getUpgradeDefs()[upgradeId];
   if (!def) return null;
 
+  const labLevel = state.player?.labLevel || 1;
+  const unlockLevel = def.unlockLevel ?? 1;
+  const locked = unlockLevel > labLevel;
+
   const currentLevel = state.upgrades[upgradeId] ?? def.initialLevel ?? 1;
   const isMaxed = currentLevel >= def.maxLevel;
   const price = isMaxed ? null : getUpgradePrice(upgradeId, currentLevel);
@@ -70,7 +81,9 @@ export function getUpgradeInfo(upgradeId, state) {
     currentLevel,
     maxLevel: def.maxLevel,
     isMaxed,
-    canBuy: !isMaxed && state.player.money >= price,
+    locked,
+    unlockLevel,
+    canBuy: !isMaxed && !locked && state.player.money >= price,
   };
 }
 
@@ -143,10 +156,15 @@ export function buyBacteria(state, bacteria) {
  * @returns {Array} 購入可能な菌情報の配列
  */
 export function getAvailableBacteria(bacteriaList, state) {
+  const labLevel = state.player?.labLevel || 1;
   return bacteriaList
-    .filter(b => b.price > 0)
-    .map(b => ({
-      ...b,
-      canBuy: state.player.money >= b.price,
-    }));
+    .filter(b => b.unlockCondition === "shop" && b.price > 0)
+    .map(b => {
+      const locked = (b.unlockLevel || 1) > labLevel;
+      return {
+        ...b,
+        locked,
+        canBuy: !locked && state.player.money >= b.price,
+      };
+    });
 }

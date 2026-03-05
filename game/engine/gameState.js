@@ -20,7 +20,7 @@ export function createInitialState() {
       createPetriDish(1, now),
     ],
 
-    stock: {},
+    stock: { "kin_001": 50 },
 
     upgrades: {
       petriDishSlots: 1,
@@ -37,6 +37,7 @@ export function createInitialState() {
     autoHarvestEnabled: true,
 
     activeQuests: [],
+    questRoundExpiresAt: 0,
 
     meta: {
       lastSaved: now,
@@ -65,10 +66,10 @@ export function getPetriDishCapacity(state) {
   return getBaseCapacity() * Math.pow(2, state.upgrades.petriDishCapacity - 1);
 }
 
-/** 培養地の質倍率を取得（レベル×0.01の加算） */
+/** 培養地の質倍率を取得（レベル×0.005の加算） */
 export function getMediumQualityMultiplier(state) {
   const level = state.upgrades.mediumQuality || 1;
-  return 1.0 + (level - 1) * 0.01;
+  return 1.0 + (level - 1) * 0.005;
 }
 
 /** 環境ボーナス倍率を取得（環境制御レベルに応じて上昇） */

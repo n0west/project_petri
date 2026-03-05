@@ -6,11 +6,11 @@
 
 /** デフォルト値（JSONが読めなかった場合のフォールバック） */
 const DEFAULTS = {
-  growth: { divisor: 5000, maxOfflineSeconds: 86400 },
+  growth: { divisor: 4380000, maxOfflineSeconds: 86400 },
   capacity: { base: 1000 },
-  environment: { matchBonus: 1.2, bonusPerLevel: 0.05, mismatchBase: 0.8, adaptabilityScale: 500 },
+  environment: { matchBonus: 1.2, bonusPerLevel: 0.05, mismatchBase: 0.6, adaptabilityScale: 1000 },
   economy: {
-    basePrices: { common: 1, uncommon: 3, rare: 10, legendary: 50 },
+    basePrices: { common: 10, uncommon: 30, rare: 100, legendary: 500 },
     productivityDivisor: 50,
     minStockReserve: 10,
   },
