@@ -14,7 +14,8 @@ const UPGRADE_LABELS = {
   microscope:        { name: "顕微鏡強化",     description: "将来: 変異率UP" },
   environmentControl:{ name: "環境制御強化",   description: "環境ボーナス +5%" },
   harvestAmount:     { name: "採取量UP",       description: "タップ採取量UP" },
-  mediumQuality:     { name: "培養地の質",     description: "増殖速度 +1%" },
+  mediumQuality:     { name: "培養地の質",     description: "増殖速度 +0.5%" },
+  autoHarvest:       { name: "自動回収システム", description: "60秒ごとに自動で採取する", initialLevel: 0 },
 };
 
 /** balanceConfigの価格情報とラベルをマージしてUPGRADE_DEFSを生成 */
@@ -144,7 +145,7 @@ export function buyBacteria(state, bacteria) {
  */
 export function getAvailableBacteria(bacteriaList, state) {
   return bacteriaList
-    .filter(b => b.price > 0)
+    .filter(b => b.unlockCondition === "shop" && b.price > 0)
     .map(b => ({
       ...b,
       canBuy: state.player.money >= b.price,

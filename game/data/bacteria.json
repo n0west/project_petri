@@ -2,89 +2,77 @@
   {
     "id": "kin_001",
     "name": "コロニン",
-    "description": "最も基本的な菌。丸くて小さく、どんな環境でもそこそこ育つ。研究者の最初の友。",
+    "description": "最も基本的な菌。丸くて小さく、わらわら増える。研究者の最初の友。",
     "size": "S",
     "stats": {
-      "growth": 50,
+      "growth": 95,
       "adaptability": 50,
-      "productivity": 20,
-      "deathRate": 15,
+      "productivity": 10,
+      "vitality": 50,
       "mutationRate": 60,
       "aggression": 10
     },
-    "environment": {
-      "temperature": "medium",
-      "ph": "neutral"
-    },
+    "environment": { "temperature": "medium", "ph": "neutral" },
     "rarity": "common",
     "color": "#00E64D",
-    "price": 500,
+    "price": 5000,
     "unlockCondition": "initial"
   },
   {
     "id": "kin_002",
     "name": "ネバネバス",
-    "description": "粘り気のある分泌物を出す中型菌。酸性環境を好み、安定した生産性を持つ。",
+    "description": "粘り気のある分泌物を出す中型菌。適応力が高くどんな環境でも安定した生産性を持つ。",
     "size": "M",
     "stats": {
       "growth": 30,
-      "adaptability": 70,
-      "productivity": 50,
-      "deathRate": 8,
+      "adaptability": 80,
+      "productivity": 20,
+      "vitality": 85,
       "mutationRate": 40,
       "aggression": 30
     },
-    "environment": {
-      "temperature": "medium",
-      "ph": "acidic"
-    },
+    "environment": { "temperature": "medium", "ph": "neutral" },
     "rarity": "common",
     "color": "#BF40FF",
-    "price": 500,
-    "unlockCondition": "initial"
+    "price": 1000,
+    "unlockCondition": "shop"
   },
   {
     "id": "kin_003",
     "name": "カビールス",
-    "description": "低温の酸性環境で活発に増殖する小型菌。変異率が高く、思わぬ発見をもたらすことも。",
+    "description": "酸性環境で活発に増殖する小型菌。変異率が高く、思わぬ発見をもたらすことも。",
     "size": "S",
     "stats": {
       "growth": 45,
       "adaptability": 30,
       "productivity": 30,
-      "deathRate": 18,
+      "vitality": 70,
       "mutationRate": 80,
       "aggression": 15
     },
-    "environment": {
-      "temperature": "low",
-      "ph": "acidic"
-    },
+    "environment": { "temperature": "medium", "ph": "acidic" },
     "rarity": "common",
     "color": "#00D4FF",
-    "price": 1000,
+    "price": 10000,
     "unlockCondition": "shop"
   },
   {
     "id": "kin_004",
-    "name": "ゴールデロック",
+    "name": "ゴールデック",
     "description": "高温アルカリ性という過酷な環境で育つ大型菌。増殖は遅いが、1個体あたりの価値が非常に高い。",
     "size": "L",
     "stats": {
-      "growth": 12,
+      "growth": 15,
       "adaptability": 20,
-      "productivity": 90,
-      "deathRate": 8,
+      "productivity": 100,
+      "vitality": 95,
       "mutationRate": 10,
       "aggression": 60
     },
-    "environment": {
-      "temperature": "high",
-      "ph": "alkaline"
-    },
+    "environment": { "temperature": "high", "ph": "alkaline" },
     "rarity": "uncommon",
     "color": "#FF8C00",
-    "price": 2000,
+    "price": 20000,
     "unlockCondition": "shop"
   },
   {
@@ -93,20 +81,17 @@
     "description": "低温中性環境を好む中型菌。バランスの取れたステータスを持つオールラウンダー。",
     "size": "M",
     "stats": {
-      "growth": 38,
+      "growth": 40,
       "adaptability": 60,
-      "productivity": 40,
-      "deathRate": 12,
+      "productivity": 35,
+      "vitality": 85,
       "mutationRate": 50,
       "aggression": 40
     },
-    "environment": {
-      "temperature": "low",
-      "ph": "neutral"
-    },
+    "environment": { "temperature": "low", "ph": "neutral" },
     "rarity": "uncommon",
     "color": "#FF3366",
-    "price": 1000,
+    "price": 10000,
     "unlockCondition": "shop"
   },
   {
@@ -115,17 +100,14 @@
     "description": "微弱な蛍光を放つ小型菌。高温中性環境で急速に増殖し、研究素材として重宝される。",
     "size": "S",
     "stats": {
-      "growth": 65,
+      "growth": 70,
       "adaptability": 40,
-      "productivity": 35,
-      "deathRate": 25,
+      "productivity": 25,
+      "vitality": 45,
       "mutationRate": 45,
       "aggression": 5
     },
-    "environment": {
-      "temperature": "high",
-      "ph": "neutral"
-    },
+    "environment": { "temperature": "high", "ph": "neutral" },
     "rarity": "uncommon",
     "color": "#00FFAA",
     "price": 0,
@@ -140,14 +122,11 @@
       "growth": 35,
       "adaptability": 90,
       "productivity": 55,
-      "deathRate": 10,
+      "vitality": 90,
       "mutationRate": 30,
       "aggression": 25
     },
-    "environment": {
-      "temperature": "medium",
-      "ph": "alkaline"
-    },
+    "environment": { "temperature": "medium", "ph": "alkaline" },
     "rarity": "rare",
     "color": "#FF6EFF",
     "price": 0,
@@ -159,19 +138,434 @@
     "description": "深海の極限環境を模した低温アルカリ培地で真価を発揮する大型菌。圧倒的な生産性を誇るが、増殖は極めて遅い。",
     "size": "L",
     "stats": {
-      "growth": 8,
+      "growth": 10,
       "adaptability": 15,
-      "productivity": 100,
-      "deathRate": 5,
+      "productivity": 150,
+      "vitality": 95,
       "mutationRate": 5,
       "aggression": 70
     },
-    "environment": {
-      "temperature": "low",
-      "ph": "alkaline"
-    },
+    "environment": { "temperature": "low", "ph": "alkaline" },
     "rarity": "rare",
     "color": "#4D79FF",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_009",
+    "name": "コクローチ",
+    "description": "コロニンの変異種。増殖力に加え、適応力と生命力が増してしぶとくなった。",
+    "size": "S",
+    "stats": {
+      "growth": 99,
+      "adaptability": 60,
+      "productivity": 10,
+      "vitality": 70,
+      "mutationRate": 50,
+      "aggression": 20
+    },
+    "environment": { "temperature": "high", "ph": "acidic" },
+    "rarity": "uncommon",
+    "color": "#3959C2",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_010",
+    "name": "ヒンジャック",
+    "description": "小さくてか弱い菌。繁殖難易度が高く、高値で取引されている。",
+    "size": "S",
+    "stats": {
+      "growth": 15,
+      "adaptability": 15,
+      "productivity": 80,
+      "vitality": 20,
+      "mutationRate": 80,
+      "aggression": 1
+    },
+    "environment": { "temperature": "medium", "ph": "acidic" },
+    "rarity": "rare",
+    "color": "#F186BC",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_011",
+    "name": "パシュール",
+    "description": "高温中性環境で爆発的に増殖する強靭な小型菌。単価は低いが大量生産で収益を叩き出す。",
+    "size": "S",
+    "stats": {
+      "growth": 88,
+      "adaptability": 25,
+      "productivity": 12,
+      "vitality": 45,
+      "mutationRate": 70,
+      "aggression": 20
+    },
+    "environment": { "temperature": "high", "ph": "neutral" },
+    "rarity": "common",
+    "color": "#FF4500",
+    "price": 10000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_012",
+    "name": "ナメリン",
+    "description": "アルカリ性の培地を好む中型菌。成長は遅いが頑丈で生命力が高く、コンスタントに収益をキープできる。",
+    "size": "M",
+    "stats": {
+      "growth": 25,
+      "adaptability": 50,
+      "productivity": 28,
+      "vitality": 92,
+      "mutationRate": 35,
+      "aggression": 15
+    },
+    "environment": { "temperature": "medium", "ph": "alkaline" },
+    "rarity": "common",
+    "color": "#98FF98",
+    "price": 10000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_013",
+    "name": "ポッコス",
+    "description": "低温中性環境で安定して育つ小型菌。変異率が極めて高く、変異研究の素材として需要がある。",
+    "size": "S",
+    "stats": {
+      "growth": 42,
+      "adaptability": 45,
+      "productivity": 18,
+      "vitality": 78,
+      "mutationRate": 95,
+      "aggression": 5
+    },
+    "environment": { "temperature": "low", "ph": "neutral" },
+    "rarity": "common",
+    "color": "#C8A0D0",
+    "price": 8000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_014",
+    "name": "フラッシャ",
+    "description": "増殖こそ遅いが1個体の生産性が際立って高い。低い生命力との戦いが求められる、上級者向けの高リターン菌。",
+    "size": "M",
+    "stats": {
+      "growth": 22,
+      "adaptability": 30,
+      "productivity": 72,
+      "vitality": 22,
+      "mutationRate": 45,
+      "aggression": 55
+    },
+    "environment": { "temperature": "high", "ph": "acidic" },
+    "rarity": "uncommon",
+    "color": "#FF2255",
+    "price": 20000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_015",
+    "name": "ブロッコフ",
+    "description": "低温アルカリ培地に静かに棲む中型菌。生命力が極めて高く、長期放置するほど均衡に近づき手堅い収益を約束する。",
+    "size": "M",
+    "stats": {
+      "growth": 32,
+      "adaptability": 58,
+      "productivity": 52,
+      "vitality": 96,
+      "mutationRate": 30,
+      "aggression": 20
+    },
+    "environment": { "temperature": "low", "ph": "alkaline" },
+    "rarity": "uncommon",
+    "color": "#80D0C0",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_016",
+    "name": "ダッシュ",
+    "description": "中温酸性環境で目を見張る速さで増殖する中型菌。個体価値は控えめだが、大量収穫で稼ぐ戦略の核になる。",
+    "size": "M",
+    "stats": {
+      "growth": 78,
+      "adaptability": 38,
+      "productivity": 28,
+      "vitality": 52,
+      "mutationRate": 55,
+      "aggression": 30
+    },
+    "environment": { "temperature": "medium", "ph": "acidic" },
+    "rarity": "uncommon",
+    "color": "#FFCC00",
+    "price": 15000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_017",
+    "name": "カメレックス",
+    "description": "どんな環境変化にも素早く適応する万能型。特定の最適環境を持たないが、どこに置いても安定して育つ。",
+    "size": "S",
+    "stats": {
+      "growth": 45,
+      "adaptability": 92,
+      "productivity": 35,
+      "vitality": 86,
+      "mutationRate": 40,
+      "aggression": 15
+    },
+    "environment": { "temperature": "medium", "ph": "neutral" },
+    "rarity": "uncommon",
+    "color": "#70E070",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_018",
+    "name": "スローポス",
+    "description": "低温中性でゆっくりと、しかし確実に育つ中型菌。個体の寿命が長く、放置するほど安定した均衡を保てる。",
+    "size": "M",
+    "stats": {
+      "growth": 18,
+      "adaptability": 52,
+      "productivity": 55,
+      "vitality": 97,
+      "mutationRate": 25,
+      "aggression": 10
+    },
+    "environment": { "temperature": "low", "ph": "neutral" },
+    "rarity": "uncommon",
+    "color": "#A0B8C8",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_019",
+    "name": "ダーツバグ",
+    "description": "高温アルカリ性で猛烈に増殖する小型菌。増殖量に特化しており、合成素材として恒常的な需要がある。",
+    "size": "S",
+    "stats": {
+      "growth": 82,
+      "adaptability": 28,
+      "productivity": 22,
+      "vitality": 58,
+      "mutationRate": 60,
+      "aggression": 35
+    },
+    "environment": { "temperature": "high", "ph": "alkaline" },
+    "rarity": "uncommon",
+    "color": "#FF8040",
+    "price": 20000,
+    "unlockCondition": "shop"
+  },
+  {
+    "id": "kin_020",
+    "name": "プリズモ",
+    "description": "中温中性という最も基本的な環境で、rareの中では珍しくバランス良く育つ。研究者に最も親しまれるrare菌。",
+    "size": "M",
+    "stats": {
+      "growth": 50,
+      "adaptability": 75,
+      "productivity": 88,
+      "vitality": 88,
+      "mutationRate": 35,
+      "aggression": 20
+    },
+    "environment": { "temperature": "medium", "ph": "neutral" },
+    "rarity": "rare",
+    "color": "#D0A0FF",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_021",
+    "name": "ブリザード",
+    "description": "極低温酸性培地でのみ活性化する希少な大型菌。生命力が極めて高く、長期運用で巨大なコロニーを形成できる。",
+    "size": "L",
+    "stats": {
+      "growth": 15,
+      "adaptability": 22,
+      "productivity": 120,
+      "vitality": 97,
+      "mutationRate": 10,
+      "aggression": 45
+    },
+    "environment": { "temperature": "low", "ph": "acidic" },
+    "rarity": "rare",
+    "color": "#60C8FF",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_022",
+    "name": "ヴォルテクス",
+    "description": "rare菌の中で最速クラスの増殖力を誇る高温中性種。個体価値より増殖量で圧倒する戦略に特化している。",
+    "size": "S",
+    "stats": {
+      "growth": 92,
+      "adaptability": 28,
+      "productivity": 45,
+      "vitality": 35,
+      "mutationRate": 75,
+      "aggression": 60
+    },
+    "environment": { "temperature": "high", "ph": "neutral" },
+    "rarity": "rare",
+    "color": "#FF6040",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_023",
+    "name": "フォッグ",
+    "description": "中温アルカリを好む霧状の大型菌。高い適応力で環境ペナルティを大幅に軽減し、単価も高水準。どの依頼にも対応できる。",
+    "size": "L",
+    "stats": {
+      "growth": 28,
+      "adaptability": 88,
+      "productivity": 95,
+      "vitality": 92,
+      "mutationRate": 20,
+      "aggression": 25
+    },
+    "environment": { "temperature": "medium", "ph": "alkaline" },
+    "rarity": "rare",
+    "color": "#B0B8E0",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_024",
+    "name": "フェニクス",
+    "description": "高温酸性という過酷な環境で短命に輝く希少菌。生命力は低いが1個体の価値は群を抜く。うまく管理できれば大きなリターンが期待できる。",
+    "size": "M",
+    "stats": {
+      "growth": 20,
+      "adaptability": 18,
+      "productivity": 145,
+      "vitality": 12,
+      "mutationRate": 50,
+      "aggression": 70
+    },
+    "environment": { "temperature": "high", "ph": "acidic" },
+    "rarity": "rare",
+    "color": "#FF4010",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_025",
+    "name": "ディープアイス",
+    "description": "深層の極低温アルカリ培地でゆっくりと育つ大型rare菌。増殖に長い時間が必要だが1個体の市場価値は際立って高い。合成素材の最高素材。",
+    "size": "L",
+    "stats": {
+      "growth": 10,
+      "adaptability": 12,
+      "productivity": 155,
+      "vitality": 97,
+      "mutationRate": 8,
+      "aggression": 60
+    },
+    "environment": { "temperature": "low", "ph": "alkaline" },
+    "rarity": "rare",
+    "color": "#40A0FF",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_026",
+    "name": "ガイアコア",
+    "description": "中温中性という基本環境で真価を発揮���るlegendary菌。全ステータスが高水準でまとまっており、どんな依頼にも対応できる究極の万能型。",
+    "size": "M",
+    "stats": {
+      "growth": 68,
+      "adaptability": 82,
+      "productivity": 130,
+      "vitality": 90,
+      "mutationRate": 25,
+      "aggression": 30
+    },
+    "environment": { "temperature": "medium", "ph": "neutral" },
+    "rarity": "legendary",
+    "color": "#FFD700",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_027",
+    "name": "テンペスタ",
+    "description": "全菌の中で最速クラスの増殖を誇るlegendary菌。低い生命力を増殖力で圧倒し、大量採取で稼ぐ。熟練の研究者向け。",
+    "size": "S",
+    "stats": {
+      "growth": 99,
+      "adaptability": 55,
+      "productivity": 65,
+      "vitality": 28,
+      "mutationRate": 80,
+      "aggression": 65
+    },
+    "environment": { "temperature": "high", "ph": "acidic" },
+    "rarity": "legendary",
+    "color": "#FF6000",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_028",
+    "name": "エンブリオ",
+    "description": "低温中性の安定した環境でゆっくりと成長するlegendary菌。1個体の価値は全菌随一で、長期的な投資として最高の選択肢。合成素材の王者。",
+    "size": "L",
+    "stats": {
+      "growth": 6,
+      "adaptability": 38,
+      "productivity": 200,
+      "vitality": 98,
+      "mutationRate": 5,
+      "aggression": 10
+    },
+    "environment": { "temperature": "low", "ph": "neutral" },
+    "rarity": "legendary",
+    "color": "#FFE040",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_029",
+    "name": "ネビュラ",
+    "description": "高温アルカリを好む巨大なlegendary菌。高い適応力で不適環境でもパフォーマンスを維持し、高単価と安定性を両立した研究者の夢の菌。",
+    "size": "L",
+    "stats": {
+      "growth": 42,
+      "adaptability": 92,
+      "productivity": 155,
+      "vitality": 93,
+      "mutationRate": 18,
+      "aggression": 40
+    },
+    "environment": { "temperature": "high", "ph": "alkaline" },
+    "rarity": "legendary",
+    "color": "#C060FF",
+    "price": 0,
+    "unlockCondition": "levelUp"
+  },
+  {
+    "id": "kin_030",
+    "name": "フラクシス",
+    "description": "研究者が長年の夢として語り継ぐ伝説の菌。増殖・適応・生産・生命力のすべてが最高水準で揃った、ゲームの頂点に立つ存在。",
+    "size": "L",
+    "stats": {
+      "growth": 75,
+      "adaptability": 88,
+      "productivity": 175,
+      "vitality": 95,
+      "mutationRate": 30,
+      "aggression": 45
+    },
+    "environment": { "temperature": "medium", "ph": "alkaline" },
+    "rarity": "legendary",
+    "color": "#FFFFFF",
     "price": 0,
     "unlockCondition": "levelUp"
   }

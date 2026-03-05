@@ -307,14 +307,42 @@ body {
   font-size: 0.85rem;
 }
 
-/* === 環境バッジ（SVG画像） === */
-/* design/Components のSVGをそのまま使用（75×20px） */
-.env-badge-img {
-  display: block;
+/* === 環境バッジ（ラベル + インラインSVGアイコン） === */
+/* min-width: アルカリ性（最長ラベル）基準で全バッジ幅を固定 */
+.env-badge-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 92px;
   height: 20px;
-  width: auto;
-  filter: var(--icon-filter, none);
+  padding: 0 5px 0 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: 4px;
+  box-sizing: border-box;
+  transition: border-color 0.25s ease;
 }
+
+/* 完全一致（距離0）→ 菌固有色枠 / 対角不一致（距離2）→ 赤枠 */
+.env-badge-wrap.env-match-optimal { border-color: var(--badge-color, rgba(109, 222, 109, 0.6)); }
+.env-badge-wrap.env-match-red     { border-color: rgba(255, 107, 107, 0.6); }
+
+.env-badge-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* アイコン部分のみ色変更（ラベルは常にテーマ色） */
+.env-badge-icon {
+  display: flex;
+  align-items: center;
+  color: var(--text-secondary);
+  transition: color 0.25s ease;
+}
+.env-match-optimal .env-badge-icon { color: var(--badge-color, #6dde6d); }
+.env-match-red     .env-badge-icon { color: #ff6b6b; }
 
 /* === 検体室: 依頼タブ === */
 .quest-lv-section {
@@ -359,6 +387,13 @@ body {
   font-size: 0.72rem;
   color: var(--text-secondary);
   text-align: right;
+}
+
+.quest-lv-next-reward {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  text-align: right;
+  margin-top: 2px;
 }
 
 .quest-grid {
@@ -691,10 +726,12 @@ body {
   color: var(--text-muted);
 }
 
+/* flex列: env-badge-wrap の min-width がアルカリ性基準の固定幅を保証 */
 .dish-env-badges {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  align-self: flex-start;
 }
 
 .dish-status-right {
@@ -725,22 +762,80 @@ body {
   color: var(--text-secondary);
 }
 
+/* 個体数カウントと均衡点アイコンの横並びラッパー */
+.dish-count-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* 均衡点到達⚠️アイコン */
+.dish-equilibrium-warn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+/* ヒントウィンドウ（シャーレcanvas-wrapper内に絶対配置） */
+.dish-equilibrium-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+  white-space: normal;
+  width: min(240px, 80%);
+  z-index: 50;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* ⚠️表示中のoverlayのみ点滅（opacityはJSで制御中のためfilterで輝度を変化） */
+@keyframes overlayPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(0.3); }
+}
+
 /* プログレスバー（右→左: 数値が右寄せのため右始まり） */
+/* background は JS で菌の固有色 20% に設定（コントラスト確保のため固定） */
 .dish-progress-bar {
   width: 100%;
   height: 4px;
-  background: rgba(255, 255, 255, 0.15);
   border-radius: 2px;
   margin-top: 4px;
   overflow: hidden;
 }
 
+.dish-progress-overlay.dish-progress-overlay--pulsing {
+  animation: overlayPulse 2s ease-in-out infinite;
+}
+
 .dish-progress-fill {
+  position: relative; /* 内部overlay用 */
   height: 100%;
   background: var(--text-primary);
   border-radius: 2px;
   transition: width 0.3s ease;
   margin-left: auto; /* 右始まり */
+}
+
+/* 菌固有色オーバーレイ（fill内部に配置→fillの範囲のみ着色）
+   均衡点に近づくほど不透明に。opacity は JS で制御 */
+.dish-progress-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
 }
 
 .dish-count-sub {
@@ -759,6 +854,13 @@ body {
   font-weight: 700;
   color: var(--text-primary);
 }
+
+/* 環境一致状態による増殖効率の色 */
+.dish-efficiency.eff-optimal strong { color: var(--eff-optimal-color, #6dde6d); }
+.dish-efficiency.eff-red     strong { color: #ff6b6b; }
+
+/* 白背景テーマ: 菌固有色が明るすぎる場合に暗く */
+[data-theme="white"] .dish-efficiency.eff-optimal strong { filter: brightness(0.6); }
 
 .dish-growth-rate {
   font-size: 0.7rem;

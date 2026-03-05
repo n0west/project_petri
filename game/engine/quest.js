@@ -17,16 +17,20 @@ function randInt(min, max) {
  * @param {Array} bacteriaList - 全菌データ
  * @param {object} state - ゲーム全体の状態
  * @param {number} now - 現在のタイムスタンプ(ms)
+ * @param {boolean} ownedOnly - trueのとき所持菌（ストックあり）のみから選ぶ
+ * @param {number|null} roundExpiresAt - ラウンド共通の期限(ms)。nullの場合はnow+durationMs
  * @returns {object|null} 生成された依頼、または生成不可の場合null
  */
-export function generateQuest(bacteriaList, state, now = Date.now()) {
-  // ストックに存在するか、購入可能な菌から選ぶ
-  const candidates = bacteriaList.filter(b => {
+export function generateQuest(bacteriaList, state, now = Date.now(), ownedOnly = false, roundExpiresAt = null) {
+  // ownedOnly=true のとき所持菌のみ。所持菌が0種なら通常候補にフォールバック
+  const ownedCandidates = bacteriaList.filter(b => (state.stock[b.id] || 0) > 0);
+  const allCandidates = bacteriaList.filter(b => {
     const inStock = (state.stock[b.id] || 0) > 0;
     const isInitial = b.unlockCondition === "initial";
     const isShop = b.unlockCondition === "shop";
     return inStock || isInitial || isShop;
   });
+  const candidates = (ownedOnly && ownedCandidates.length > 0) ? ownedCandidates : allCandidates;
 
   if (candidates.length === 0) return null;
 
@@ -34,7 +38,15 @@ export function generateQuest(bacteriaList, state, now = Date.now()) {
   const bacteria = candidates[randInt(0, candidates.length - 1)];
   const amounts = qc.requiredAmounts[bacteria.rarity] || qc.requiredAmounts.common;
   const rewardRate = (qc.rewardPerUnit && qc.rewardPerUnit[bacteria.rarity]) || 0.3;
-  const requiredAmount = randInt(amounts.min, amounts.max);
+
+  // ラボレベルに応じて要求量をスケール: 5レベルごとに×3倍
+  // Lv1-5:×1, Lv6-10:×3, Lv11-15:×9, Lv16-20:×27 ...
+  const labLevel = state.player?.labLevel || 1;
+  const levelTier = Math.floor((labLevel - 1) / 5);
+  const levelMultiplier = Math.pow(3, levelTier);
+
+  const baseAmount = randInt(amounts.min, amounts.max);
+  const requiredAmount = Math.round(baseAmount * levelMultiplier);
   const reward = Math.ceil(requiredAmount * rewardRate);
 
   return {
@@ -44,7 +56,7 @@ export function generateQuest(bacteriaList, state, now = Date.now()) {
     requiredAmount,
     reward,
     createdAt: now,
-    expiresAt: now + (qc.durationMs || 1800000),
+    expiresAt: roundExpiresAt ?? (now + (qc.durationMs || 1800000)),
   };
 }
 
@@ -76,27 +88,29 @@ export function completeQuest(state, quest) {
 }
 
 /**
- * 依頼が期限切れかどうか
- * @param {object} quest - 依頼データ
+ * ラウンドの残り時間を取得する
+ * @param {object} state - ゲーム全体の状態
  * @param {number} now - 現在のタイムスタンプ
- * @returns {boolean}
+ * @returns {number} 残り時間（ミリ秒）。0以下なら期限切れ
  */
-export function isQuestExpired(quest, now = Date.now()) {
-  return now >= quest.expiresAt;
+export function getRoundRemainingTime(state, now = Date.now()) {
+  return Math.max(0, (state.questRoundExpiresAt || 0) - now);
 }
 
 /**
- * 依頼の残り時間を取得する
+ * 依頼の残り時間を取得する（後方互換用。getRoundRemainingTimeを推奨）
  * @param {object} quest - 依頼データ
  * @param {number} now - 現在のタイムスタンプ
- * @returns {number} 残り時間（ミリ秒）。0以下なら期限切れ
+ * @returns {number} 残り時間（ミリ秒）
  */
 export function getQuestRemainingTime(quest, now = Date.now()) {
   return Math.max(0, quest.expiresAt - now);
 }
 
 /**
- * アクティブな依頼を更新する（期限切れ削除＋新規生成）
+ * アクティブな依頼をラウンド制で更新する
+ * - ラウンド期限切れ or 未開始 → 4枠全リセット＆再生成
+ * - ラウンド有効中 → 何もしない（達成後の空スロットは次ラウンドまで空のまま）
  * @param {object} state - ゲーム全体の状態
  * @param {Array} bacteriaList - 全菌データ
  * @param {number} now - 現在のタイムスタンプ
@@ -104,14 +118,21 @@ export function getQuestRemainingTime(quest, now = Date.now()) {
 export function updateActiveQuests(state, bacteriaList, now = Date.now()) {
   if (!state.activeQuests) state.activeQuests = [];
 
-  // 期限切れを削除
-  state.activeQuests = state.activeQuests.filter(q => !isQuestExpired(q, now));
+  const qc = getQuestConfig();
+  const maxActive = qc.maxActive || 4;
+  const durationMs = qc.durationMs || 1800000;
 
-  // 空きスロットを新規依頼で埋める
-  const maxActive = getQuestConfig().maxActive || 2;
-  while (state.activeQuests.length < maxActive) {
-    const quest = generateQuest(bacteriaList, state, now);
-    if (!quest) break;
-    state.activeQuests.push(quest);
+  // ラウンド期限切れ or 未開始 → 4枠全リセット
+  if (!state.questRoundExpiresAt || now >= state.questRoundExpiresAt) {
+    state.activeQuests = [];
+    state.questRoundExpiresAt = now + durationMs;
+
+    // 前半は所持菌優先（2/4枠）、後半は全候補から
+    const ownedTarget = Math.floor(maxActive / 2);
+    for (let i = 0; i < maxActive; i++) {
+      const quest = generateQuest(bacteriaList, state, now + i, i < ownedTarget, state.questRoundExpiresAt);
+      if (quest) state.activeQuests.push(quest);
+    }
   }
+  // ラウンド有効中 → 空スロットは埋めない
 }

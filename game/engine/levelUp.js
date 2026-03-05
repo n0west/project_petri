@@ -4,7 +4,7 @@
  * DOMに一切依存しない純粋な計算関数
  */
 
-import { addToStock } from "./gameState.js";
+import { addToStock, createPetriDish } from "./gameState.js";
 
 /** EXPカーブの基本値 */
 const EXP_BASE = 100;
@@ -54,10 +54,10 @@ export function calcLevelFromExp(totalExp) {
  * priority が高いほど優先される（同レベルに複数該当時）
  */
 const MILESTONE_REWARDS = [
+  { level: 2,  priority: 10, type: "new_dish_slot", label: "追加シャーレ", description: "シャーレスロットを1つ追加" },
   { level: 5,  priority: 10, type: "new_bacteria", bacteriaId: "kin_006", label: "新しい菌: ヒカリモス", description: "発光する小型菌を獲得" },
   { level: 10, priority: 10, type: "new_bacteria", bacteriaId: "kin_007", label: "新しい菌: メタモルフ", description: "適応力に優れた中型菌を獲得" },
   { level: 15, priority: 10, type: "new_bacteria", bacteriaId: "kin_008", label: "新しい菌: アビスコア", description: "高い生産性を持つ大型菌を獲得" },
-  { level: 20, priority: 20, type: "unlock_auto_harvest", label: "自動回収システム解放", description: "自動で採取を行う装置が利用可能に" },
 ];
 
 /**
@@ -156,6 +156,12 @@ export function applyReward(state, reward, bacteriaList) {
     case "new_bacteria": {
       addToStock(state, reward.bacteriaId, 10);
       return { success: true, message: `${reward.label} — 10個体を獲得！` };
+    }
+
+    case "new_dish_slot": {
+      state.upgrades.petriDishSlots = (state.upgrades.petriDishSlots || 1) + 1;
+      state.petriDishes.push(createPetriDish(state.petriDishes.length + 1));
+      return { success: true, message: "新しいシャーレが追加されました！" };
     }
 
     case "unlock_auto_harvest": {
