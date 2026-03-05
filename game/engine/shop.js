@@ -29,6 +29,8 @@ function getUpgradeDefs() {
       basePrice: prices.basePrice ?? 100,
       priceMultiplier: prices.priceMultiplier ?? 2,
       maxLevel: prices.maxLevel ?? 5,
+      unlockLevel: prices.unlockLevel ?? 1,
+      priceList: prices.priceList ?? null,
     };
   }
   return defs;
@@ -44,6 +46,10 @@ function getUpgradeDefs() {
 export function getUpgradePrice(upgradeId, currentLevel) {
   const def = getUpgradeDefs()[upgradeId];
   if (!def) return Infinity;
+  // priceListがある場合は直接参照（currentLevel=1がindex=0）
+  if (def.priceList && def.priceList[currentLevel - 1] !== undefined) {
+    return def.priceList[currentLevel - 1];
+  }
   // レベル0始まりのアップグレードはcurrentLevel=0でbasePrice
   const exponent = Math.max(0, currentLevel - 1);
   return Math.floor(def.basePrice * Math.pow(def.priceMultiplier, exponent));
@@ -59,6 +65,10 @@ export function getUpgradeInfo(upgradeId, state) {
   const def = getUpgradeDefs()[upgradeId];
   if (!def) return null;
 
+  const labLevel = state.player?.labLevel || 1;
+  const unlockLevel = def.unlockLevel ?? 1;
+  const locked = unlockLevel > labLevel;
+
   const currentLevel = state.upgrades[upgradeId] ?? def.initialLevel ?? 1;
   const isMaxed = currentLevel >= def.maxLevel;
   const price = isMaxed ? null : getUpgradePrice(upgradeId, currentLevel);
@@ -71,7 +81,9 @@ export function getUpgradeInfo(upgradeId, state) {
     currentLevel,
     maxLevel: def.maxLevel,
     isMaxed,
-    canBuy: !isMaxed && state.player.money >= price,
+    locked,
+    unlockLevel,
+    canBuy: !isMaxed && !locked && state.player.money >= price,
   };
 }
 
@@ -144,10 +156,15 @@ export function buyBacteria(state, bacteria) {
  * @returns {Array} 購入可能な菌情報の配列
  */
 export function getAvailableBacteria(bacteriaList, state) {
+  const labLevel = state.player?.labLevel || 1;
   return bacteriaList
     .filter(b => b.unlockCondition === "shop" && b.price > 0)
-    .map(b => ({
-      ...b,
-      canBuy: state.player.money >= b.price,
-    }));
+    .map(b => {
+      const locked = (b.unlockLevel || 1) > labLevel;
+      return {
+        ...b,
+        locked,
+        canBuy: !locked && state.player.money >= b.price,
+      };
+    });
 }

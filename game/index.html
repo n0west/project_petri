@@ -14,12 +14,12 @@
       <img class="header-icon" src="assets/Icons/money.svg" alt="" width="16" height="16">
       <span class="header-money" id="moneyDisplay">0 G</span>
     </div>
-    <div class="header-lv">
+    <button class="header-lv" id="headerLvBtn" aria-label="依頼を確認">
       <div class="header-lv-text">LV <strong id="levelDisplay">1</strong></div>
       <div class="header-exp-bar-wrap">
         <div class="header-exp-bar" id="expBar" style="width:0%"></div>
       </div>
-    </div>
+    </button>
   </header>
 
   <!-- メイン -->
@@ -33,15 +33,10 @@
       <div class="dish-indicator" id="dishIndicator"></div>
     </div>
 
-    <!-- 検体室ページ（保管庫 + 依頼） -->
+    <!-- 保管庫ページ -->
     <div id="storagePage" class="page page--hidden">
-      <div class="page-title">ストレージ</div>
-      <div class="storage-tabs">
-        <button class="storage-tab storage-tab--active" data-tab="stock">保管庫</button>
-        <button class="storage-tab" data-tab="quest">依頼</button>
-      </div>
+      <div class="page-title">保管庫</div>
       <div id="storageStockContent" class="storage-content"></div>
-      <div id="storageQuestContent" class="storage-content" style="display:none"></div>
     </div>
 
     <!-- ショップページ -->
@@ -65,7 +60,7 @@
     </button>
     <button class="bottom-nav-btn" data-panel="storage">
       <img class="nav-icon" src="assets/Icons/storage.svg" alt="" width="20" height="20">
-      <span class="nav-label">検体室</span>
+      <span class="nav-label">保管庫</span>
     </button>
     <button class="bottom-nav-btn" data-panel="shop">
       <img class="nav-icon" src="assets/Icons/shop.svg" alt="" width="20" height="20">
@@ -143,6 +138,17 @@
         <button class="modal-btn-cancel" id="placeModalCancel">キャンセル</button>
         <button class="modal-btn-confirm" id="placeModalConfirm">配置</button>
       </div>
+    </div>
+  </div>
+
+  <!-- モーダル: 依頼 -->
+  <div class="modal-overlay" id="questModal">
+    <div class="modal modal--scrollable">
+      <div class="modal-header">
+        <div class="modal-title">依頼</div>
+        <button class="modal-close-icon" id="questModalClose">✕</button>
+      </div>
+      <div id="questModalContent"></div>
     </div>
   </div>
 

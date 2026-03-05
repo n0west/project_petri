@@ -34,8 +34,9 @@
     "environment": { "temperature": "medium", "ph": "neutral" },
     "rarity": "common",
     "color": "#BF40FF",
-    "price": 1000,
-    "unlockCondition": "shop"
+    "price": 500,
+    "unlockCondition": "shop",
+    "unlockLevel": 1
   },
   {
     "id": "kin_003",
@@ -54,7 +55,8 @@
     "rarity": "common",
     "color": "#00D4FF",
     "price": 10000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 11
   },
   {
     "id": "kin_004",
@@ -73,7 +75,8 @@
     "rarity": "uncommon",
     "color": "#FF8C00",
     "price": 20000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 17
   },
   {
     "id": "kin_005",
@@ -92,7 +95,8 @@
     "rarity": "uncommon",
     "color": "#FF3366",
     "price": 10000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 14
   },
   {
     "id": "kin_006",
@@ -206,7 +210,8 @@
     "rarity": "common",
     "color": "#FF4500",
     "price": 10000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 12
   },
   {
     "id": "kin_012",
@@ -225,7 +230,8 @@
     "rarity": "common",
     "color": "#98FF98",
     "price": 10000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 13
   },
   {
     "id": "kin_013",
@@ -244,7 +250,8 @@
     "rarity": "common",
     "color": "#C8A0D0",
     "price": 8000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 10
   },
   {
     "id": "kin_014",
@@ -263,7 +270,8 @@
     "rarity": "uncommon",
     "color": "#FF2255",
     "price": 20000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 18
   },
   {
     "id": "kin_015",
@@ -301,7 +309,8 @@
     "rarity": "uncommon",
     "color": "#FFCC00",
     "price": 15000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 15
   },
   {
     "id": "kin_017",
@@ -358,7 +367,8 @@
     "rarity": "uncommon",
     "color": "#FF8040",
     "price": 20000,
-    "unlockCondition": "shop"
+    "unlockCondition": "shop",
+    "unlockLevel": 20
   },
   {
     "id": "kin_020",

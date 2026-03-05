@@ -159,6 +159,17 @@ function migrate(data) {
     data.bacteriaStatBoosts = {};
   }
 
+  // dish_free廃止: dish_normalにマイグレーション
+  for (const dish of data.petriDishes) {
+    if (dish.dishTypeId === "dish_free") {
+      dish.dishTypeId = "dish_normal";
+      dish.environmentOverride = { temperature: "medium", ph: "neutral" };
+    }
+  }
+  if (data.unlockedDishTypes) {
+    data.unlockedDishTypes = data.unlockedDishTypes.filter(id => id !== "dish_free");
+  }
+
   data.meta.version = CURRENT_VERSION;
   return data;
 }

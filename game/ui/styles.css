@@ -91,6 +91,22 @@ body {
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
+  /* ボタンリセット */
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  transition: background 0.15s;
+}
+
+.header-lv:hover,
+.header-lv:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
 }
 
 .header-lv-text {
@@ -529,6 +545,85 @@ body {
   font-size: 0.7rem;
 }
 
+/* === 依頼モーダル: 縦積みリスト === */
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.quest-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.quest-list-item--empty {
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.quest-list-empty-label {
+  font-weight: 600;
+}
+
+.quest-list-empty-timer {
+  font-size: 0.72rem;
+}
+
+.quest-list-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-list-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-list-item-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.quest-list-item-sub {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-list-deliver-btn {
+  padding: 7px 14px;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s;
+}
+
+.quest-list-deliver-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* === ショップ === */
 .shop-card {
   display: flex;
@@ -566,6 +661,17 @@ body {
 .shop-card-desc {
   font-size: 0.75rem;
   color: var(--text-secondary);
+}
+
+.shop-card--locked {
+  opacity: 0.5;
+}
+
+.shop-card-lock-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  flex: 1;
+  margin-left: 12px;
 }
 
 .shop-card-right {
@@ -931,6 +1037,29 @@ body {
 
 .dish-dot.locked {
   opacity: 0.15;
+}
+
+/* === ストック数（大きく表示） === */
+.dish-stock-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 0 4px;
+}
+.dish-stock-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.dish-stock-num {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.dish-stock-unit {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
 }
 
 /* === 操作ボタン群 === */
@@ -1344,6 +1473,26 @@ body {
 .modal--scrollable .modal-header {
   padding: 20px 16px 12px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-close-icon {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-size: 1rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: inherit;
+  border-radius: var(--radius);
+  transition: color 0.15s;
+  flex-shrink: 0;
+}
+
+.modal-close-icon:hover {
+  color: var(--text-primary);
 }
 
 .modal--scrollable .modal-title {
@@ -1355,10 +1504,11 @@ body {
   margin-bottom: 0;
 }
 
-.modal--scrollable .modal-options {
+.modal--scrollable .modal-options,
+#questModalContent {
   flex: 1;
   overflow-y: auto;
-  padding: 0 16px 8px;
+  padding: 0 16px 16px;
 }
 
 .modal--scrollable .modal-actions {

@@ -32,13 +32,11 @@ export function getStatRating(value) {
  * @returns {{ growth: string, adaptability: string, productivity: string }}
  */
 export function getBacteriaRatings(bacteria) {
-  // 生命力はdeathRateの逆転（低deathRate=高生命力）: 100 - deathRate
-  const vitalityValue = 100 - (bacteria.stats.deathRate || 0);
   return {
     growth: getStatRating(bacteria.stats.growth),
     adaptability: getStatRating(bacteria.stats.adaptability),
     productivity: getStatRating(bacteria.stats.productivity),
-    vitality: getStatRating(vitalityValue),
+    vitality: getStatRating(bacteria.stats.vitality ?? 50),
   };
 }
 

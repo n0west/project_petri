@@ -167,8 +167,8 @@ let gameLoop;
 let renderer = null;
 let selectedDishIndex = 0;
 let currentPanel = "lab"; // "lab" | "storage" | "shop"
-let currentStorageTab = "stock"; // "stock" | "quest"
 let currentShopTab = "upgrade"; // "upgrade" | "bacteria" | "custom"
+let questModalOpen = false;
 
 // スワイプ状態
 let swipeStartX = 0;
@@ -386,7 +386,6 @@ async function init() {
   renderDishIndicator();
   setupSwipe();
   setupNavigation();
-  setupStorageTabs();
   setupShopTabs();
   setupActionModals();
   updateHeader();
@@ -405,9 +404,8 @@ function onTick() {
   updateHeader();
   if (currentPanel === "lab") {
     updateCurrentSlide();
-  } else if (currentPanel === "storage" && currentStorageTab === "quest") {
-    renderQuestTab();
   }
+  if (questModalOpen) renderQuestModal();
   const dish = state.petriDishes[selectedDishIndex];
   if (dish && renderer) {
     const b = dish.bacteriaId ? bacteriaMap[dish.bacteriaId] : null;
@@ -463,35 +461,12 @@ function switchPanel(panel) {
     buildDishSlides();
     renderDishIndicator();
   } else if (panel === "storage") {
-    if (currentStorageTab === "stock") renderStockTab();
-    else renderQuestTab();
+    renderStockTab();
   } else if (panel === "shop") {
     renderShopPanel();
   }
 }
 
-// === 検体室: サブタブ ===
-function setupStorageTabs() {
-  // data-tab 属性を持つタブのみ対象（ショップタブと区別）
-  document.querySelectorAll("[data-tab]").forEach(tab => {
-    tab.addEventListener("click", () => {
-      const target = tab.dataset.tab;
-      currentStorageTab = target;
-
-      document.querySelectorAll("[data-tab]").forEach(t => {
-        t.classList.toggle("storage-tab--active", t.dataset.tab === target);
-      });
-
-      const stockEl = document.getElementById("storageStockContent");
-      const questEl = document.getElementById("storageQuestContent");
-      stockEl.style.display = target === "stock" ? "flex" : "none";
-      questEl.style.display = target === "quest" ? "flex" : "none";
-
-      if (target === "stock") renderStockTab();
-      else renderQuestTab();
-    });
-  });
-}
 
 function setupShopTabs() {
   document.querySelectorAll("[data-shop-tab]").forEach(tab => {
@@ -545,9 +520,22 @@ function renderStockTab() {
   });
 }
 
-// === 検体室: 依頼タブ ===
-function renderQuestTab() {
-  const container = document.getElementById("storageQuestContent");
+// === モーダル: 依頼 ===
+function openQuestModal() {
+  questModalOpen = true;
+  document.getElementById("questModal").classList.add("visible");
+  renderQuestModal();
+}
+
+function closeQuestModal() {
+  questModalOpen = false;
+  document.getElementById("questModal").classList.remove("visible");
+}
+
+function renderQuestModal() {
+  const container = document.getElementById("questModalContent");
+  if (!container) return;
+
   const level = state.player.labLevel || 1;
   const exp = state.player.exp || 0;
   const currentLevelExp = getTotalExpForLevel(level);
@@ -558,8 +546,11 @@ function renderQuestTab() {
   const quests = state.activeQuests || [];
   const now = Date.now();
 
-  // 4スロット分描画
-  const slots = [];
+  const nextMilestone = getMilestoneReward(level + 1);
+  const nextRewardText = nextMilestone ? nextMilestone.label : "ランダム報酬（2択）";
+
+  // 依頼リスト（縦積み）
+  let questRows = "";
   for (let i = 0; i < QUEST_GRID_SLOTS; i++) {
     const q = quests[i] || null;
     if (q) {
@@ -570,29 +561,20 @@ function renderQuestTab() {
       const stock = state.stock[q.bacteriaId] || 0;
       const available = Math.max(0, stock - 10);
       const canComplete = available >= q.requiredAmount;
-      const afterStock = Math.floor(stock - q.requiredAmount);
-      const diff = -q.requiredAmount;
       const bColor = bacteriaMap[q.bacteriaId]?.color || "#fff";
-      slots.push(`
-        <div class="quest-card">
-          <div class="quest-card-top">
+      questRows += `
+        <div class="quest-list-item">
+          <div class="quest-list-item-left">
             ${renderBacteriaMiniDish(bColor, "quest-card-dot", q.bacteriaId)}
-            <div class="quest-card-info">
-              <div class="quest-card-title">${q.bacteriaName}の納品</div>
-              <div class="quest-card-title"><span class="quest-card-amount">${formatNumber(q.requiredAmount)}</span><span class="quest-card-amount-unit">個</span></div>
-              <div class="quest-card-reward">報酬 ${formatNumber(q.reward)}EXP</div>
-              <div class="quest-card-timer">残り ${timeStr}</div>
+            <div class="quest-list-item-info">
+              <div class="quest-list-item-title">${q.bacteriaName}の納品</div>
+              <div class="quest-list-item-sub">${formatNumber(q.requiredAmount)}個 ／ 報酬 ${formatNumber(q.reward)}EXP ／ 残り ${timeStr}</div>
             </div>
           </div>
-          <div class="quest-card-divider"></div>
-          <div class="quest-card-bottom">
-            <span class="quest-card-after">納品後 ${formatNumber(Math.max(0, afterStock))}(${diff})</span>
-            <button class="quest-card-deliver-btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
-          </div>
+          <button class="quest-list-deliver-btn" data-complete-quest="${q.id}" ${canComplete ? "" : "disabled"}>納品</button>
         </div>
-      `);
+      `;
     } else {
-      // ラウンドタイマーで「次のラウンド」を表示
       const roundMs = getRoundRemainingTime(state, now);
       let emptyTimerStr = "--:--";
       if (roundMs > 0) {
@@ -600,19 +582,14 @@ function renderQuestTab() {
         const es = Math.floor((roundMs % 60000) / 1000);
         emptyTimerStr = `${em}:${String(es).padStart(2, "0")}`;
       }
-      slots.push(`
-        <div class="quest-card quest-card--empty">
-          <div class="quest-card-empty">
-            <div class="quest-card-empty-label">依頼はありません</div>
-            <div class="quest-card-empty-timer">次のラウンド ${emptyTimerStr}</div>
-          </div>
+      questRows += `
+        <div class="quest-list-item quest-list-item--empty">
+          <span class="quest-list-empty-label">依頼なし</span>
+          <span class="quest-list-empty-timer">次のラウンド ${emptyTimerStr}</span>
         </div>
-      `);
+      `;
     }
   }
-
-  const nextMilestone = getMilestoneReward(level + 1);
-  const nextRewardText = nextMilestone ? nextMilestone.label : "ランダム報酬（2択）";
 
   container.innerHTML = `
     <div class="quest-lv-section">
@@ -626,8 +603,8 @@ function renderQuestTab() {
       <div class="quest-lv-next">次のレベルまで ${formatNumber(Math.max(0, nextLevelExp - progress))}</div>
       <div class="quest-lv-next-reward">Lv${level + 1} 報酬: ${nextRewardText}</div>
     </div>
-    <div class="quest-grid">
-      ${slots.join("")}
+    <div class="quest-list">
+      ${questRows}
     </div>
   `;
 
@@ -640,8 +617,9 @@ function renderQuestTab() {
       if (result.success) {
         saveGame(state);
         updateHeader();
-        renderQuestTab();
+        renderQuestModal();
         if (result.levelsGained && result.levelsGained.length > 0) {
+          closeQuestModal();
           showLevelUpModal(result.levelsGained);
         }
       }
@@ -657,10 +635,25 @@ function renderShopPanel() {
   if (currentShopTab === "upgrade") {
     // --- アップグレードタブ: 設備強化 + シャーレ種類の解放 ---
     const upgrades = getAllUpgradeInfo(state);
+    // 解禁済みと未解禁に分けて、未解禁は解禁レベル順に並べる
+    const unlockedUpgrades = upgrades.filter(u => u.id !== "microscope" && !u.locked);
+    const lockedUpgrades = upgrades
+      .filter(u => u.id !== "microscope" && u.locked)
+      .sort((a, b) => a.unlockLevel - b.unlockLevel);
     html += `<div class="shop-section-title">設備強化</div>`;
-    for (const u of upgrades) {
-      if (u.id === "microscope") continue; // 変異システム実装まで非表示
-      if (u.isMaxed) {
+    for (const u of [...unlockedUpgrades, ...lockedUpgrades]) {
+      if (u.locked) {
+        html += `
+          <div class="shop-card shop-card--locked">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${u.name}</span>
+              </div>
+              <div class="shop-card-desc">${u.description}</div>
+            </div>
+            <span class="shop-card-lock-label">Lv ${u.unlockLevel} で解禁</span>
+          </div>`;
+      } else if (u.isMaxed) {
         html += `
           <div class="shop-card">
             <div class="shop-card-info">
@@ -692,10 +685,12 @@ function renderShopPanel() {
 
     // シャーレ種類の解放
     const unlocked = state.unlockedDishTypes || [];
+    const labLevel = state.player?.labLevel || 1;
     let dishTypeSection = "";
     for (const dt of dishTypeList) {
       if (dt.goldCost <= 0) continue;
       const isUnlocked = unlocked.includes(dt.id);
+      const isDishLocked = (dt.unlockLevel || 1) > labLevel;
       if (isUnlocked) {
         dishTypeSection += `
           <div class="shop-card">
@@ -706,6 +701,17 @@ function renderShopPanel() {
               </div>
               <div class="shop-card-desc">${dt.description}</div>
             </div>
+          </div>`;
+      } else if (isDishLocked) {
+        dishTypeSection += `
+          <div class="shop-card shop-card--locked">
+            <div class="shop-card-info">
+              <div class="shop-card-name-row">
+                <span class="shop-card-name">${dt.name}</span>
+              </div>
+              <div class="shop-card-desc">${dt.description}</div>
+            </div>
+            <span class="shop-card-lock-label">Lv ${dt.unlockLevel} で解禁</span>
           </div>`;
       } else {
         const canUnlock = state.player.money >= dt.goldCost;
@@ -730,14 +736,27 @@ function renderShopPanel() {
 
   } else if (currentShopTab === "bacteria") {
     // --- 菌タブ: 菌の購入 ---
-    const available = getAvailableBacteria(bacteriaList, state);
+    const allBacteria = getAvailableBacteria(bacteriaList, state);
+    // 解禁済みを先、未解禁は解禁レベル順に並べる
+    const unlockedBacteria = allBacteria.filter(b => !b.locked);
+    const lockedBacteria = allBacteria
+      .filter(b => b.locked)
+      .sort((a, b) => (a.unlockLevel || 1) - (b.unlockLevel || 1));
+    const available = [...unlockedBacteria, ...lockedBacteria];
     if (available.length === 0) {
       html += `<div class="stock-empty">購入可能な菌はありません。</div>`;
     } else {
       html += `<div class="shop-section-title">菌の購入</div>`;
       for (const b of available) {
-        const ratings = getBacteriaRatings(b);
-        html += `
+        if (b.locked) {
+          html += `
+          <div class="shop-card shop-card--locked">
+            ${renderBacteriaMiniDish(b.color, "bacteria-mini-dish", b.id)}
+            <span class="shop-card-lock-label">Lv ${b.unlockLevel} で解禁</span>
+          </div>`;
+        } else {
+          const ratings = getBacteriaRatings(b);
+          html += `
           <div class="shop-card">
             ${renderBacteriaMiniDish(b.color, "bacteria-mini-dish", b.id)}
             <div class="shop-card-info" style="margin-left:12px">
@@ -752,6 +771,7 @@ function renderShopPanel() {
               <button class="shop-card-buy-btn" data-buy-bacteria="${b.id}" ${b.canBuy ? "" : "disabled"}>購入</button>
             </div>
           </div>`;
+        }
       }
     }
 
@@ -834,7 +854,7 @@ function renderShopPanel() {
         saveGame(state);
         updateHeader();
         renderShopPanel();
-        if (currentPanel === "storage" && currentStorageTab === "stock") renderStockTab();
+        if (currentPanel === "storage") renderStockTab();
       }
     });
   });
@@ -959,7 +979,7 @@ function renderSlideContent(slide, index) {
   slide.innerHTML = `
     <div class="dish-header-info">
       <div class="dish-bacteria-name">${baseBacteria?.name || "不明"}</div>
-      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　生命 <span class="stat-val">${ratings.vitality}</span>　単価 <span class="stat-val">${ratings.productivity}</span>　所持 <span class="stat-val" data-stock-dish="${index}">${formatNumber(Math.floor(stockCount))}</span></div>
+      <div class="dish-bacteria-stats">増殖 <span class="stat-val">${ratings.growth}</span>　適応 <span class="stat-val">${ratings.adaptability}</span>　生命 <span class="stat-val">${ratings.vitality}</span>　単価 <span class="stat-val">${ratings.productivity}</span></div>
     </div>
 
     <div class="dish-nav">
@@ -1002,6 +1022,15 @@ function renderSlideContent(slide, index) {
 
     <div class="dish-button-row">
       <div class="dish-button-col">
+        <div class="dish-stock-bar">
+          <span class="dish-stock-label">ストック</span>
+          <span class="dish-stock-num" data-stock-dish="${index}">${formatNumber(Math.floor(stockCount))}</span>
+          <span class="dish-stock-unit">個</span>
+        </div>
+        <button class="btn--pill btn--pill-sell" data-action="sell" data-dish="${index}">
+          <img class="pill-icon-img" src="assets/Icons/money.svg" alt="" width="16" height="16">
+          <span class="pill-text">売却</span>
+        </button>
         <button class="btn--pill" data-action="change" data-dish="${index}">
           <img class="pill-icon-img" src="assets/Icons/exchange.svg" alt="" width="16" height="16">
           <span class="pill-text">菌の入れ替え</span>
@@ -1031,6 +1060,14 @@ function renderSlideContent(slide, index) {
   }
 
   updateSlideInfo(index);
+
+  const sellBtn = slide.querySelector("[data-action='sell']");
+  if (sellBtn) {
+    sellBtn.addEventListener("click", () => {
+      const bacteriaId = state.petriDishes[index]?.bacteriaId;
+      if (bacteriaId) openSellModal(bacteriaId);
+    });
+  }
 
   slide.querySelector("[data-action='change']").addEventListener("click", () => {
     selectedDishIndex = index;
@@ -1504,6 +1541,13 @@ function renderInlineEnvControls(container, dish) {
 
 // === モーダル: 売却（スライダー） ===
 function setupActionModals() {
+  // 依頼モーダル
+  document.getElementById("headerLvBtn").addEventListener("click", openQuestModal);
+  document.getElementById("questModalClose").addEventListener("click", closeQuestModal);
+  document.getElementById("questModal").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeQuestModal();
+  });
+
   // 売却モーダル
   const sellSlider = document.getElementById("sellModalSlider");
   const sellCount = document.getElementById("sellModalCount");

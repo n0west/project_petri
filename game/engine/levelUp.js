@@ -7,7 +7,7 @@
 import { addToStock, createPetriDish } from "./gameState.js";
 
 /** EXPカーブの基本値 */
-const EXP_BASE = 100;
+const EXP_BASE = 40;
 
 /** EXPカーブの増加率（等比） */
 const EXP_RATIO = 1.4;

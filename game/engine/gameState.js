@@ -20,7 +20,7 @@ export function createInitialState() {
       createPetriDish(1, now),
     ],
 
-    stock: {},
+    stock: { "kin_001": 50 },
 
     upgrades: {
       petriDishSlots: 1,

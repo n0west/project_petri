@@ -13,6 +13,7 @@
     "description": "中温・酸性環境",
     "environment": { "temperature": "medium", "ph": "acidic" },
     "goldCost": 500,
+    "unlockLevel": 10,
     "isFixed": true
   },
   {
@@ -21,6 +22,7 @@
     "description": "中温・アルカリ性環境",
     "environment": { "temperature": "medium", "ph": "alkaline" },
     "goldCost": 500,
+    "unlockLevel": 12,
     "isFixed": true
   },
   {
@@ -29,6 +31,7 @@
     "description": "低温・中性環境",
     "environment": { "temperature": "low", "ph": "neutral" },
     "goldCost": 1000,
+    "unlockLevel": 9,
     "isFixed": true
   },
   {
@@ -37,6 +40,7 @@
     "description": "高温・中性環境",
     "environment": { "temperature": "high", "ph": "neutral" },
     "goldCost": 1000,
+    "unlockLevel": 11,
     "isFixed": true
   },
   {
@@ -45,6 +49,7 @@
     "description": "低温・酸性環境",
     "environment": { "temperature": "low", "ph": "acidic" },
     "goldCost": 2000,
+    "unlockLevel": 16,
     "isFixed": true
   },
   {
@@ -53,6 +58,7 @@
     "description": "低温・アルカリ性環境",
     "environment": { "temperature": "low", "ph": "alkaline" },
     "goldCost": 2000,
+    "unlockLevel": 14,
     "isFixed": true
   },
   {
@@ -61,6 +67,7 @@
     "description": "高温・酸性環境",
     "environment": { "temperature": "high", "ph": "acidic" },
     "goldCost": 2000,
+    "unlockLevel": 17,
     "isFixed": true
   },
   {
@@ -69,14 +76,7 @@
     "description": "高温・アルカリ性環境",
     "environment": { "temperature": "high", "ph": "alkaline" },
     "goldCost": 2000,
+    "unlockLevel": 16,
     "isFixed": true
-  },
-  {
-    "id": "dish_free",
-    "name": "フリーシャーレ",
-    "description": "環境を自由に設定できる最上位シャーレ",
-    "environment": { "temperature": "medium", "ph": "neutral" },
-    "goldCost": 5000,
-    "isFixed": false
   }
 ]

@@ -88,6 +88,12 @@
     tr:hover td { background: #12121f; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .muted { color: #666880; }
+
+    /* ソートインジケーター */
+    .sim-table th.sortable { cursor: pointer; user-select: none; }
+    .sim-table th.sortable:hover { color: #c8c8d8; }
+    .sim-table th.sort-asc::after  { content: ' ▲'; color: #e94560; font-size: 10px; }
+    .sim-table th.sort-desc::after { content: ' ▼'; color: #e94560; font-size: 10px; }
     .rarity-common    { color: #88b0d8; }
     .rarity-uncommon  { color: #80d880; }
     .rarity-rare      { color: #d8a860; }
@@ -174,22 +180,31 @@
       <table class="sim-table">
         <thead>
           <tr>
-            <th>菌名</th>
-            <th class="num">均衡点（最適）</th>
-            <th class="num">均衡点（不一致）</th>
-            <th class="num">単価 G/個</th>
-            <th class="num">G/分 (auto L0)</th>
-            <th>レア</th>
-            <th>最適環境</th>
+            <th class="sortable" data-sort="name">菌名</th>
+            <th class="num sortable" data-sort="growth">増殖</th>
+            <th class="num sortable" data-sort="adaptability">適応</th>
+            <th class="num sortable" data-sort="productivity">単価</th>
+            <th class="num sortable" data-sort="vitality">生命</th>
+            <th class="num sortable" data-sort="eqOpt">均衡点（最適）</th>
+            <th class="num sortable" data-sort="timeOpt">到達時間（最適）</th>
+            <th class="num sortable" data-sort="sellGpm">売却G/分（最適）</th>
+            <th class="num sortable" data-sort="eqMis">均衡点（不一致）</th>
+            <th class="num sortable" data-sort="timeMis">到達時間（不一致）</th>
+            <th class="num sortable" data-sort="price">単価 G/個</th>
+            <th class="num sortable" data-sort="gpm">G/分 (auto L0)</th>
+            <th class="sortable" data-sort="rarityOrder">レア</th>
+            <th class="sortable" data-sort="envStr">最適環境</th>
           </tr>
         </thead>
         <tbody id="simTableBody"></tbody>
       </table>
     </div>
     <p class="note">
-      <b>均衡点</b> — 増殖速度と死亡速度が釣り合う個体数。growthDivisor は比率に影響しないため、容量と deathRate の比率のみで決まる。<br>
+      <b>均衡点</b> — capacity × (vitality × 0.75 + 25) / 100 。vitality のみで決まり環境・速度に依存しない。最適・不一致で均衡点は同じ（到達速度が異なる）。<br>
       <b>G/分(auto L0)</b> — 単価 × 自動採取量L0 × (60 秒 ÷ autoIntervalTicks)。採取量はデフォルト5個/回、間隔60秒なので1分に1回収穫する想定。<br>
-      <b>不一致環境</b> — 温度・pH の両方を逆にした最悪ケース（例: 低温/酸性 → 高温/アルカリ性）。
+      <b>到達時間</b> — 初期個体数10から均衡点の90%に達するまでの時間（解析解: t = −ln(0.1×eq / (eq−10)) / λ、λ = effGrowth² / growthDivisor）。<br>
+      <b>売却G/分（最適）</b> — 均衡点の90%に達した時点で全量売却した場合のG/分換算。(均衡点×90% × 単価G/個) ÷ 到達時間(分)。<br>
+      <b>不一致環境</b> — 温度・pH の両方を逆にした最悪ケース（例: 低温/酸性 → 高温/アルカリ性）。均衡点は同一で到達時間のみ変化。
     </p>
   </section>
 
@@ -209,7 +224,7 @@
     <!-- Rank legend — bacteriaRating.js の閾値に完全準拠 -->
     <div class="rank-legend" id="rankLegend">
       <div class="rank-legend-group">
-        <div class="rank-legend-title">増殖・適応・単価（高いほど良い）</div>
+        <div class="rank-legend-title">全ステータス共通（高いほど良い）</div>
         <div class="rank-legend-row">
           <span class="rank-badge rank-ss">SS</span><span style="color:#9090b8">90+</span>
           <span class="rank-badge rank-s">S</span><span style="color:#9090b8">80+</span>
@@ -222,25 +237,11 @@
           <span class="rank-badge rank-g">G</span><span style="color:#9090b8">0+</span>
         </div>
       </div>
-      <div class="rank-legend-group">
-        <div class="rank-legend-title">生命（deathRate 低いほど良い＝ランク逆転）</div>
-        <div class="rank-legend-row">
-          <span class="rank-badge rank-ss">SS</span><span style="color:#9090b8">≤10</span>
-          <span class="rank-badge rank-s">S</span><span style="color:#9090b8">≤20</span>
-          <span class="rank-badge rank-a">A</span><span style="color:#9090b8">≤30</span>
-          <span class="rank-badge rank-b">B</span><span style="color:#9090b8">≤40</span>
-          <span class="rank-badge rank-c">C</span><span style="color:#9090b8">≤50</span>
-          <span class="rank-badge rank-d">D</span><span style="color:#9090b8">≤60</span>
-          <span class="rank-badge rank-e">E</span><span style="color:#9090b8">≤70</span>
-          <span class="rank-badge rank-f">F</span><span style="color:#9090b8">≤80</span>
-          <span class="rank-badge rank-g">G</span><span style="color:#9090b8">81+</span>
-        </div>
-      </div>
       <div class="rank-legend-group" style="align-self:flex-end">
         <div class="rank-legend-title">CSV フィールド名との対応</div>
         <div style="color:#9090b8; font-size:12px; line-height:1.8">
           増殖 = stats.growth　／　適応 = stats.adaptability<br>
-          単価 = stats.productivity　／　生命 = 100 − stats.deathRate
+          単価 = stats.productivity　／　生命 = stats.vitality
         </div>
       </div>
     </div>
@@ -269,26 +270,38 @@ import { getStatRating } from './engine/bacteriaRating.js';
 let bacteriaList = [];
 let config = null;
 let importedBacteria = null;
+let simSort = { key: null, dir: 1 }; // key: data-sort値, dir: 1=昇順 -1=降順
 
 // ── Boot ───────────────────────────────────────────────────────────
 async function init() {
-  const [bData, cfgData] = await Promise.all([
-    fetch('./data/bacteria.json').then(r => r.json()),
-    fetch('./data/balanceConfig.json').then(r => r.json()),
-  ]);
-  bacteriaList = bData;
-  config = cfgData;
-  setBalanceConfig(config);
-  buildParamsForm(config);
-  renderSimTable(bacteriaList);
-  renderBacteriaTable(bacteriaList);
+  try {
+    const [bData, cfgData] = await Promise.all([
+      fetch('./data/bacteria.json').then(r => r.json()),
+      fetch('./data/balanceConfig.json').then(r => r.json()),
+    ]);
+    bacteriaList = bData;
+    config = cfgData;
+    setBalanceConfig(config);
+    buildParamsForm(config);
+    renderSimTable(bacteriaList);
+    renderBacteriaTable(bacteriaList);
+    console.log(`[debug-sim] 菌: ${bData.length}件 読み込み完了`);
+  } catch (e) {
+    // fetch失敗（サーバー未起動 / file://で開いた場合など）を画面に表示
+    document.body.insertAdjacentHTML('afterbegin',
+      `<div style="background:#ff4444;color:#fff;padding:16px;font-size:14px;font-family:monospace">
+        ❌ データ読み込み失敗: ${e.message}<br>
+        HTTPサーバーで開いてください: <code>cd game &amp;&amp; python3 -m http.server 8080</code>
+      </div>`);
+    console.error('[debug-sim] init failed:', e);
+  }
 }
 
 // ── Params form ────────────────────────────────────────────────────
 const PARAM_DEFS = [
   {
     key: 'growth.divisor', label: '増殖除数', path: ['growth','divisor'],
-    desc: '全菌の増殖速度の共通分母。小さくすると全体的に速く増える。例: 5000→2500 で約2倍速。増殖と死亡の比率は変わらないため均衡点には影響しない',
+    desc: 'λ = effGrowth² ÷ このスケール。小さくすると全体的に速く増える。均衡点には影響しない（vitalityのみで決まる）。デフォルト4,380,000でgrowth=90が約10分・growth=15が約6時間',
   },
   {
     key: 'capacity.base', label: 'シャーレ容量', path: ['capacity','base'],
@@ -362,11 +375,43 @@ document.getElementById('downloadConfigBtn').addEventListener('click', () => {
   downloadJSON(config, 'balanceConfig.json');
 });
 
+// ── Time to equilibrium ────────────────────────────────────────────
+/**
+ * 均衡点の90%に達するまでの秒数を解析解で計算
+ * 新モデル: count(t) = eq - (eq - count₀) × exp(-λt)
+ * λ = effGrowth² / growthDivisor
+ * t_90 = -ln((eq - 0.9×eq) / (eq - count₀)) / λ
+ * @returns {number|null} 秒数。計算不能な場合は null
+ */
+function calcTimeToEquilibrium(effGrowth, vitality, capacity) {
+  const growthDiv = getBalanceConfig().growth?.divisor ?? 4380000;
+  const eqPoint = calcEquilibriumPoint(vitality, capacity);
+  if (eqPoint <= 0) return null;
+  const count0 = 10;
+  const target = eqPoint * 0.9;
+  if (target <= count0) return 0; // 初期個体数が既に90%超
+  const lambda = (effGrowth * effGrowth) / growthDiv;
+  if (lambda <= 0) return null;
+  // t = -ln((eq - target) / (eq - count₀)) / λ
+  const t = -Math.log((eqPoint - target) / (eqPoint - count0)) / lambda;
+  return Math.round(t);
+}
+
+function formatTime(seconds) {
+  if (seconds === null) return '<span class="muted">30d+</span>';
+  if (seconds < 60)    return `${seconds}s`;
+  if (seconds < 3600)  return `${Math.round(seconds / 60)}m`;
+  if (seconds < 86400) return `${(seconds / 3600).toFixed(1)}h`;
+  return `${(seconds / 86400).toFixed(1)}d`;
+}
+
 // ── Simulation table ───────────────────────────────────────────────
 const OPPOSITE = {
   temperature: { low: 'high', medium: 'low', high: 'low' },
   ph:          { acidic: 'alkaline', neutral: 'acidic', alkaline: 'acidic' },
 };
+
+const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
 
 function renderSimTable(list) {
   const cfg = getBalanceConfig();
@@ -376,28 +421,83 @@ function renderSimTable(list) {
   const ENV_BONUS = 1.0;
   const MED_MULTI = 1.0;
 
-  document.getElementById('simTableBody').innerHTML = list.map(b => {
+  // 1. 全行の計算値を配列化
+  const rows = list.map(b => {
     const optEnv = b.environment;
     const misEnv = {
       temperature: OPPOSITE.temperature[optEnv.temperature],
       ph:          OPPOSITE.ph[optEnv.ph],
     };
+    const vitality = b.stats.vitality ?? 50;
+    const effOpt  = calcEffectiveGrowth(b, optEnv, ENV_BONUS, MED_MULTI);
+    const effMis  = calcEffectiveGrowth(b, misEnv, ENV_BONUS, MED_MULTI);
+    // 均衡点は vitality と capacity のみで決まる（環境・速度に依存しない）
+    const eqOpt   = Math.round(calcEquilibriumPoint(vitality, capacity));
+    const eqMis   = eqOpt;
+    const timeOpt = calcTimeToEquilibrium(effOpt, vitality, capacity);
+    const timeMis = calcTimeToEquilibrium(effMis, vitality, capacity);
+    const price   = calcUnitPrice(b);
+    const gpm     = +(price * harvestL0 * (60 / autoTicks)).toFixed(1);
+    const sellGpm = (timeOpt !== null && eqOpt > 0)
+      ? Math.round((eqOpt * 0.9 * price) / (timeOpt / 60))
+      : null;
+    return {
+      b,
+      name: b.name,
+      growth:       b.stats.growth,
+      adaptability: b.stats.adaptability,
+      productivity: b.stats.productivity,
+      vitality,
+      eqOpt, eqMis,
+      timeOpt,   // null = 30d+
+      timeMis,   // null = 30d+
+      price, gpm,
+      sellGpm,   // null = 計算不可
+      rarityOrder: RARITY_ORDER[b.rarity] ?? 0,
+      envStr: `${ENV[optEnv.temperature]} / ${ENV[optEnv.ph]}`,
+    };
+  });
 
-    const effOpt = calcEffectiveGrowth(b, optEnv, ENV_BONUS, MED_MULTI);
-    const effMis = calcEffectiveGrowth(b, misEnv, ENV_BONUS, MED_MULTI);
-    const eqOpt  = Math.round(calcEquilibriumPoint(effOpt, b.stats.deathRate, capacity));
-    const eqMis  = Math.round(calcEquilibriumPoint(effMis, b.stats.deathRate, capacity));
-    const price  = calcUnitPrice(b);
-    const gpm    = +(price * harvestL0 * (60 / autoTicks)).toFixed(1);
+  // 2. ソート（nullは常に末尾）
+  if (simSort.key) {
+    rows.sort((a, b) => {
+      let av = a[simSort.key], bv = b[simSort.key];
+      const nullA = av === null || av === undefined;
+      const nullB = bv === null || bv === undefined;
+      if (nullA && nullB) return 0;
+      if (nullA) return 1;
+      if (nullB) return -1;
+      if (typeof av === 'string') return simSort.dir * av.localeCompare(bv, 'ja');
+      return simSort.dir * (av - bv);
+    });
+  }
 
+  // 3. ヘッダーのソートインジケーターを更新
+  document.querySelectorAll('.sim-table thead th[data-sort]').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+    if (th.dataset.sort === simSort.key) {
+      th.classList.add(simSort.dir === 1 ? 'sort-asc' : 'sort-desc');
+    }
+  });
+
+  // 4. 描画
+  document.getElementById('simTableBody').innerHTML = rows.map(r => {
+    const { b } = r;
     return `<tr>
       <td><span class="color-dot" style="background:${b.color}"></span>${b.name}</td>
-      <td class="num">${eqOpt.toLocaleString()}</td>
-      <td class="num muted">${eqMis.toLocaleString()}</td>
-      <td class="num">${price.toFixed(2)}</td>
-      <td class="num">${gpm}</td>
+      ${statCell(b.stats.growth)}
+      ${statCell(b.stats.adaptability)}
+      ${statCell(b.stats.productivity)}
+      ${statCell(b.stats.vitality ?? 50)}
+      <td class="num">${r.eqOpt.toLocaleString()}</td>
+      <td class="num">${formatTime(r.timeOpt)}</td>
+      <td class="num">${r.sellGpm !== null ? r.sellGpm.toLocaleString() : '<span class="muted">—</span>'}</td>
+      <td class="num muted">${r.eqMis.toLocaleString()}</td>
+      <td class="num muted">${formatTime(r.timeMis)}</td>
+      <td class="num">${r.price.toFixed(2)}</td>
+      <td class="num">${r.gpm}</td>
       <td class="rarity-${b.rarity}">${RARITY[b.rarity]}</td>
-      <td>${ENV[optEnv.temperature]} / ${ENV[optEnv.ph]}</td>
+      <td>${r.envStr}</td>
     </tr>`;
   }).join('');
 }
@@ -407,7 +507,7 @@ const CSV_COLS = [
   // 識別・名前
   'id', 'name',
   // ステータス（ゲーム表示: 増殖/適応/単価/生命/変異/攻撃）
-  'growth', 'adaptability', 'productivity', 'deathRate', 'mutationRate', 'aggression',
+  'growth', 'adaptability', 'productivity', 'vitality', 'mutationRate', 'aggression',
   // その他プロパティ
   'size', 'rarity', 'price', 'unlockCondition', 'temperature', 'ph', 'color',
   // 説明（重要度低いため末尾）
@@ -419,23 +519,21 @@ const COL_LABEL = {
   growth:'増殖',       // ゲーム表示: 増殖 (stats.growth)
   adaptability:'適応', // ゲーム表示: 適応 (stats.adaptability)
   productivity:'単価', // ゲーム表示: 単価 (stats.productivityが単価計算に直結)
-  deathRate:'生命',    // ゲーム表示: 生命 (= 100 - deathRate で反転。低deathRate=高生命)
+  vitality:'生命',     // ゲーム表示: 生命 (stats.vitality。高いほど均衡点が高い)
   mutationRate:'変異', aggression:'攻撃',
   temperature:'温度', ph:'pH',
 };
 
-// bacteriaRating.js の getStatRating と同じ判定を使用
-// deathRate は vitality(100-deathRate)に変換してからランク判定
-function statCell(val, isDeathRate = false) {
-  const ratingVal = isDeathRate ? (100 - val) : val;
-  const rank = getStatRating(ratingVal);
+// bacteriaRating.js の getStatRating と同じ判定を使用（全ステータス高いほど良い）
+function statCell(val) {
+  const rank = getStatRating(val);
   return `<td class="num">${val}<span class="rank-${rank.toLowerCase()}">${rank}</span></td>`;
 }
 
 function bacteriaToRow(b) {
   return [
     b.id, b.name,
-    b.stats.growth, b.stats.adaptability, b.stats.productivity, b.stats.deathRate,
+    b.stats.growth, b.stats.adaptability, b.stats.productivity, b.stats.vitality ?? 50,
     b.stats.mutationRate, b.stats.aggression,
     b.size, b.rarity, b.price, b.unlockCondition,
     b.environment.temperature, b.environment.ph, b.color,
@@ -450,8 +548,8 @@ function renderBacteriaTable(list) {
   document.getElementById('bacteriaTableBody').innerHTML = list.map(b => {
     return '<tr>' + CSV_COLS.map(col => {
       const val = (() => {
-        const STAT_KEYS = ['growth','adaptability','productivity','deathRate','mutationRate','aggression'];
-        if (STAT_KEYS.includes(col)) return b.stats[col];
+        const STAT_KEYS = ['growth','adaptability','productivity','vitality','mutationRate','aggression'];
+        if (STAT_KEYS.includes(col)) return b.stats[col] ?? (col === 'vitality' ? 50 : 0);
         if (col === 'temperature' || col === 'ph') return b.environment[col];
         return b[col];
       })();
@@ -460,10 +558,9 @@ function renderBacteriaTable(list) {
         return `<td><span class="color-dot" style="background:${val}"></span>${val}</td>`;
       }
       if (col === 'rarity') return `<td class="rarity-${val}">${RARITY[val] ?? val}</td>`;
-      if (col === 'growth' || col === 'adaptability' || col === 'productivity') {
+      if (col === 'growth' || col === 'adaptability' || col === 'productivity' || col === 'vitality') {
         return statCell(val);
       }
-      if (col === 'deathRate') return statCell(val, true); // 生命=100-deathRateで反転
       if (['price','mutationRate','aggression'].includes(col)) return `<td class="num">${val}</td>`;
       return `<td>${val}</td>`;
     }).join('') + '</tr>';
@@ -533,7 +630,7 @@ function csvToBacteria(csvText) {
         growth:       Number(get(v, 'growth')),
         adaptability: Number(get(v, 'adaptability')),
         productivity: Number(get(v, 'productivity')),
-        deathRate:    Number(get(v, 'deathRate')),
+        vitality:     Number(get(v, 'vitality')),
         mutationRate: Number(get(v, 'mutationRate')),
         aggression:   Number(get(v, 'aggression')),
       },
@@ -557,9 +654,11 @@ document.getElementById('previewBtn').addEventListener('click', () => {
     const parsed = csvToBacteria(text);
     if (parsed.length === 0) throw new Error('データが0件です');
     importedBacteria = parsed;
+    bacteriaList = parsed; // シミュレーション側も同期
     renderBacteriaTable(parsed);
+    renderSimTable(parsed);
     showStatus(statusEl, 'ok',
-      `${parsed.length}件をプレビューしました。菌データ一覧が更新されています。問題なければ JSON をダウンロードしてください。`);
+      `${parsed.length}件をプレビューしました。菌データ一覧・シミュレーション結果が更新されています。問題なければ JSON をダウンロードしてください。`);
     dlBtn.disabled = false;
   } catch (e) {
     showStatus(statusEl, 'err', 'パースエラー: ' + e.message);
@@ -592,6 +691,20 @@ const ENV = {
 const RARITY = {
   common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legendary: 'レジェンダリー',
 };
+
+// ── Sim table sort ─────────────────────────────────────────────────
+document.querySelectorAll('.sim-table thead th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (simSort.key === key) {
+      simSort.dir *= -1;
+    } else {
+      simSort.key = key;
+      simSort.dir = 1;
+    }
+    renderSimTable(bacteriaList);
+  });
+});
 
 init();
 </script>
