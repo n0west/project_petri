@@ -51,6 +51,10 @@ body {
   overflow: hidden;      /* ボディレベルのスクロールを禁止（mainのみスクロール） */
   display: flex;
   flex-direction: column;
+  /* テキスト選択・長押しコールアウトを無効化 */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* === ヘッダー === */
@@ -86,27 +90,48 @@ body {
   color: var(--money-color);
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .header-lv {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  /* ボタンリセット */
-  background: none;
-  border: none;
-  padding: 6px 8px;
-  margin: -6px -8px;
-  border-radius: var(--radius);
-  cursor: pointer;
-  font-family: inherit;
-  color: inherit;
-  transition: background 0.15s;
 }
 
-.header-lv:hover,
-.header-lv:focus-visible {
+.header-quest-btn {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  color: inherit;
+  transition: background 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.header-quest-btn img {
+  filter: var(--icon-filter, none);
+  opacity: 0.8;
+}
+
+.header-quest-btn:hover,
+.header-quest-btn:focus-visible {
   background: rgba(255, 255, 255, 0.06);
+  border-color: var(--text-primary);
   outline: none;
+}
+
+.header-quest-btn:active {
+  opacity: 0.7;
 }
 
 .header-lv-text {
@@ -150,6 +175,14 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0; /* flex子要素のmin-height:autoを解除して親に収まるようにする */
+  overflow: hidden;
+}
+
+/* 保管庫・ショップは縦スクロール可 */
+#storagePage,
+#shopPage {
+  overflow-y: auto;
 }
 
 .page--hidden {
@@ -290,7 +323,14 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+/* 保管庫カード内のバッジは可変幅（min-widthを上書き） */
+.stock-card-env .env-badge-wrap {
+  flex: 1;
+  min-width: 0;
 }
 
 .stock-card-sell-btn {
@@ -727,12 +767,15 @@ body {
 
 /* === シャーレスワイパー === */
 .dish-swiper {
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   touch-action: pan-y;
 }
 
 .dish-swiper-track {
   display: flex;
+  height: 100%;
   transition: transform 0.3s ease;
   will-change: transform;
 }
@@ -745,9 +788,11 @@ body {
   min-width: 100%;
   flex-shrink: 0;
   background: transparent;
-  padding: 12px 16px;
+  padding: 0 16px;
   display: flex;
   flex-direction: column;
+  height: 100%;
+  overflow: hidden;
 }
 
 .dish-slide.locked {
@@ -760,21 +805,25 @@ body {
 
 /* === 菌名+ステータス（シャーレ上部） === */
 .dish-header-info {
-  text-align: center;
-  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0;
 }
 
 .dish-bacteria-name {
   font-size: 1.8rem;
   font-weight: 800;
-  margin-bottom: 5px;
   letter-spacing: -0.01em;
+  flex-shrink: 0;
 }
 
 .dish-bacteria-stats {
   font-size: 0.8rem;
   color: var(--text-secondary);
   letter-spacing: 0.02em;
+  min-width: 0;
 }
 
 .dish-bacteria-stats .stat-val {
@@ -784,6 +833,8 @@ body {
 
 /* === シャーレナビ（矢印＋Canvas） === */
 .dish-nav {
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   gap: 0;
@@ -816,8 +867,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 14px;
   gap: 12px;
+  overflow: hidden;
 }
 
 .dish-status-left {
@@ -847,6 +898,7 @@ body {
   gap: 2px;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .dish-capacity {
@@ -874,6 +926,7 @@ body {
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+  width: 100%;
 }
 
 /* 均衡点到達⚠️アイコン */
@@ -977,13 +1030,22 @@ body {
 .dish-canvas-wrapper {
   display: flex;
   justify-content: center;
+  align-items: center;
   position: relative;
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* 画面サイズに関わらず最大高さを制限 */
+  max-height: min(45dvh, 280px);
 }
 
 .dish-glass {
   position: relative;
   border-radius: 50%;
+  /* wrapper高さに収まる正方形 */
+  height: 100%;
+  aspect-ratio: 1;
+  max-width: 100%;
   border: 1.5px solid var(--glass-border);
   box-shadow:
     inset 0 -6px 16px var(--glass-shadow-dark),
@@ -1008,9 +1070,10 @@ body {
 .dish-glass canvas {
   display: block;
   border-radius: 50%;
-  max-width: 100%;
-  height: auto;
   touch-action: none;
+  /* キャンバスをdish-glassに合わせてスケール */
+  width: 100%;
+  height: 100%;
 }
 
 /* === シャーレインジケーター === */
@@ -1051,7 +1114,7 @@ body {
   color: var(--text-secondary);
 }
 .dish-stock-num {
-  font-size: 2rem;
+  font-size: 1.6rem;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1;
@@ -1074,7 +1137,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
 }
 
 /* ピル型ボタン（自動回収・菌の入れ替え） */
@@ -1092,6 +1156,8 @@ body {
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .btn--pill:hover {
@@ -1122,24 +1188,21 @@ body {
   font-weight: 600;
 }
 
-.pill-sub {
-  font-size: 0.65rem;
-  opacity: 0.7;
-  font-weight: 400;
-}
 
-/* 大型採取ボタン */
+
+/* 大型採取ボタン（円形） */
 .btn--harvest-lg {
-  flex: 1;
+  aspect-ratio: 1;
+  align-self: stretch;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 20px 16px;
   background: var(--bg-card);
   border: 1.5px solid var(--text-primary);
-  border-radius: 999px;
+  border-radius: 50%;
   color: var(--text-primary);
   cursor: pointer;
   font-family: inherit;

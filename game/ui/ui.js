@@ -18,7 +18,7 @@ import { debugBalance } from "../engine/debugBalance.js";
 import { addExp, generateRewardChoices, applyReward, getExpToNextLevel, getTotalExpForLevel, getMilestoneReward } from "../engine/levelUp.js";
 
 // === 定数 ===
-const CANVAS_SIZE = 300;
+const CANVAS_SIZE = 220;
 const AUTO_SAVE_INTERVAL = 30000;
 const SWIPE_THRESHOLD = 50;
 const MAX_DISH_SLIDES = 5;
@@ -1038,9 +1038,14 @@ function renderSlideContent(slide, index) {
         ${autoOwned ? `
           <button class="btn--pill ${autoOn ? "active" : ""}" data-action="toggle-auto" data-dish="${index}">
             <img class="pill-icon-img" src="assets/Icons/check.svg" alt="" width="16" height="16">
-            <span class="pill-text">${autoOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/分</span></span>
+            <span class="pill-text">${autoOn ? "自動回収ON" : "自動回収OFF"}</span>
           </button>
-        ` : ""}
+        ` : `
+          <div class="btn--pill" aria-hidden="true" style="visibility:hidden;pointer-events:none">
+            <img class="pill-icon-img" src="assets/Icons/check.svg" alt="" width="16" height="16">
+            <span class="pill-text">自動回収OFF</span>
+          </div>
+        `}
       </div>
       <button class="btn--harvest-lg" data-action="harvest" data-dish="${index}">
         <span class="harvest-main">
@@ -1081,7 +1086,7 @@ function renderSlideContent(slide, index) {
       const newOn = state.autoHarvestEnabled;
       autoToggleBtn.classList.toggle("active", newOn);
       const pillText = autoToggleBtn.querySelector(".pill-text");
-      if (pillText) pillText.innerHTML = `${newOn ? "自動回収ON" : "自動回収OFF"}<br><span class="pill-sub">${harvestAmount}個/分</span>`;
+      if (pillText) pillText.textContent = newOn ? "自動回収ON" : "自動回収OFF";
       saveGame(state);
     });
   }
@@ -1092,6 +1097,11 @@ function renderSlideContent(slide, index) {
     harvestBtn.addEventListener("pointerup",   (e) => { endLongPress(index, e); });
     harvestBtn.addEventListener("pointerleave", () => { cancelLongPress(); });
     harvestBtn.addEventListener("pointercancel", () => { cancelLongPress(); });
+    // aspect-ratio:1 + align-self:stretch のブラウザ解釈ずれを補正
+    requestAnimationFrame(() => {
+      const h = harvestBtn.offsetHeight;
+      if (h > 0) harvestBtn.style.width = h + "px";
+    });
   }
 }
 
@@ -1542,7 +1552,7 @@ function renderInlineEnvControls(container, dish) {
 // === モーダル: 売却（スライダー） ===
 function setupActionModals() {
   // 依頼モーダル
-  document.getElementById("headerLvBtn").addEventListener("click", openQuestModal);
+  document.getElementById("questBtn").addEventListener("click", openQuestModal);
   document.getElementById("questModalClose").addEventListener("click", closeQuestModal);
   document.getElementById("questModal").addEventListener("click", (e) => {
     if (e.target === e.currentTarget) closeQuestModal();
