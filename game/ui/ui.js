@@ -585,7 +585,7 @@ function renderQuestModal() {
       questRows += `
         <div class="quest-list-item quest-list-item--empty">
           <span class="quest-list-empty-label">依頼なし</span>
-          <span class="quest-list-empty-timer">次のラウンド ${emptyTimerStr}</span>
+          <span class="quest-list-empty-timer">次の依頼まで ${emptyTimerStr}</span>
         </div>
       `;
     }

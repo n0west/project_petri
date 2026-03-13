@@ -46,7 +46,8 @@ export function generateQuest(bacteriaList, state, now = Date.now(), ownedOnly =
   const levelMultiplier = Math.pow(3, levelTier);
 
   const baseAmount = randInt(amounts.min, amounts.max);
-  const requiredAmount = Math.round(baseAmount * levelMultiplier);
+  // 1の位を0に揃える（端数なし）
+  const requiredAmount = Math.max(10, Math.round(Math.round(baseAmount * levelMultiplier) / 10) * 10);
   const reward = Math.ceil(requiredAmount * rewardRate);
 
   return {
