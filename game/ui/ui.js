@@ -16,6 +16,7 @@ import { completeQuest, getQuestRemainingTime, getRoundRemainingTime, updateActi
 import { setBalanceConfig, getHarvestAmounts } from "../engine/balanceManager.js";
 import { debugBalance } from "../engine/debugBalance.js";
 import { addExp, generateRewardChoices, applyReward, getExpToNextLevel, getTotalExpForLevel, getMilestoneReward } from "../engine/levelUp.js";
+import { audioManager } from "../audio/audioManager.js";
 
 // === 定数 ===
 const CANVAS_SIZE = 220;
@@ -443,6 +444,7 @@ function setupNavigation() {
 
 function switchPanel(panel) {
   currentPanel = panel;
+  audioManager.playBgm("lab"); // 音声ファイル配置後に画面ごとのBGMを切り替える
 
   document.querySelectorAll(".bottom-nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.panel === panel);
@@ -615,6 +617,7 @@ function renderQuestModal() {
       if (!quest) return;
       const result = completeQuest(state, quest);
       if (result.success) {
+        audioManager.playSe("deliver");
         saveGame(state);
         updateHeader();
         renderQuestModal();
@@ -825,6 +828,7 @@ function renderShopPanel() {
     btn.addEventListener("click", () => {
       const result = buyUpgrade(state, btn.dataset.upgrade);
       if (result.success) {
+        audioManager.playSe("buy");
         saveGame(state);
         updateHeader();
         renderShopPanel();
@@ -851,6 +855,7 @@ function renderShopPanel() {
       const b = bacteriaMap[btn.dataset.buyBacteria];
       const result = buyBacteria(state, b);
       if (result.success) {
+        audioManager.playSe("buy");
         saveGame(state);
         updateHeader();
         renderShopPanel();
@@ -1082,6 +1087,7 @@ function renderSlideContent(slide, index) {
   const autoToggleBtn = slide.querySelector("[data-action='toggle-auto']");
   if (autoToggleBtn) {
     autoToggleBtn.addEventListener("click", () => {
+      audioManager.playSe("toggle");
       state.autoHarvestEnabled = !state.autoHarvestEnabled;
       const newOn = state.autoHarvestEnabled;
       autoToggleBtn.classList.toggle("active", newOn);
@@ -1093,7 +1099,7 @@ function renderSlideContent(slide, index) {
 
   const harvestBtn = slide.querySelector("[data-action='harvest']");
   if (harvestBtn) {
-    harvestBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); startLongPress(index, e); });
+    harvestBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); audioManager.playSe("harvest"); startLongPress(index, e); });
     harvestBtn.addEventListener("pointerup",   (e) => { endLongPress(index, e); });
     harvestBtn.addEventListener("pointerleave", () => { cancelLongPress(); });
     harvestBtn.addEventListener("pointercancel", () => { cancelLongPress(); });
@@ -1578,6 +1584,7 @@ function setupActionModals() {
     if (amount <= 0) { closeSellModal(); return; }
     const result = deliver(state, sellModalBacteriaId, b, amount);
     if (result.success) {
+      audioManager.playSe("sell");
       saveGame(state);
       updateHeader();
       if (currentPanel === "storage") renderStockTab();
@@ -1618,6 +1625,7 @@ function setupActionModals() {
     const placeAmount = Math.min(amount, stockCount, maxAllowed);
     if (placeAmount <= 0) { closePlaceModal(); return; }
 
+    audioManager.playSe("place");
     state.stock[placeModalBacteriaId] -= placeAmount;
     if (state.stock[placeModalBacteriaId] <= 0) delete state.stock[placeModalBacteriaId];
 
@@ -1865,6 +1873,7 @@ function processLevelUpQueue() {
     btn.className = "levelup-choice levelup-choice--milestone";
     btn.innerHTML = `<div class="levelup-choice-label">${reward.label}</div><div class="levelup-choice-desc">${reward.description}</div>`;
     btn.addEventListener("click", () => {
+      audioManager.playSe("level_up");
       applyReward(state, reward, bacteriaList);
       overlay.classList.remove("visible");
       updateHeader();
@@ -1880,6 +1889,7 @@ function processLevelUpQueue() {
       btn.className = "levelup-choice";
       btn.innerHTML = `<div class="levelup-choice-label">${reward.label}</div><div class="levelup-choice-desc">${reward.description}</div>`;
       btn.addEventListener("click", () => {
+        audioManager.playSe("level_up");
         applyReward(state, reward, bacteriaList);
         overlay.classList.remove("visible");
         updateHeader();
