@@ -22,17 +22,19 @@ class AudioManager {
 
   /**
    * BGMを再生する。すでに同じキーが再生中なら何もしない。
-   * @param {string} key  assets/audio/bgm/{key}.mp3 のファイル名部分
+   * @param {string} bgm1  assets/audio/bgm/{key}.mp3 のファイル名部分
    */
-  playBgm(key) {
-    if (this._currentBgmKey === key) return;
+  playBgm(bgm1) {
+    // すでに再生中なら何もしない（paused=再生失敗時は再試行を許可）
+    if (this._currentBgmKey === bgm1 && this._bgmEl && !this._bgmEl.paused) return;
     this.stopBgm();
-    const el = new Audio(`assets/audio/bgm/${key}.mp3`);
+    const el = new Audio(`assets/audio/bgm/${bgm1}.mp3`);
     el.loop   = true;
     el.volume = this._muted ? 0 : this._bgmVolume;
-    el.play().catch(() => {}); // ファイル未配置・ポリシー制限は無視
     this._bgmEl         = el;
-    this._currentBgmKey = key;
+    this._currentBgmKey = bgm1;
+    // 再生成功時のみキーを確定。失敗時はキーをクリアして次の操作で再試行できるようにする
+    el.play().catch(() => { this._currentBgmKey = null; });
   }
 
   /** BGMを停止する */

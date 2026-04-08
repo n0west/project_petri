@@ -444,7 +444,7 @@ function setupNavigation() {
 
 function switchPanel(panel) {
   currentPanel = panel;
-  audioManager.playBgm("lab"); // 音声ファイル配置後に画面ごとのBGMを切り替える
+  audioManager.playBgm("bgm1");
 
   document.querySelectorAll(".bottom-nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.panel === panel);
